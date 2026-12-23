@@ -283,12 +283,24 @@
       return !!this.empresa.esPlantilla;
     },
 
+    /* Colores de la PANTALLA (no de los PDF). Pedido de Rodrigo (dic-2026):
+       la app se ve siempre con los colores de QC Digital (header navy,
+       acentos naranjos), sea cual sea la empresa activa. Los PDF NO cambian:
+       siguen usando colorRGB()/colorHeaderRGB(), o sea los colores de la
+       empresa (rojo en Züblin), tal como los entrega hoy la app. */
+    UI: { header:'#0d1526', headerRGB:[13,21,38], acento:'#f5851f', acentoRGB:[245,133,31] },
+
     aplicarCSS(){
       const root = document.documentElement.style;
-      const colorAcento = this.empresa.colorPrimario || '#D72622';
-      const colorHeader = this.empresa.colorFondoHeader || colorAcento;
-      const rgbAcento = this.colorRGB();
-      const rgbHeader = this.colorHeaderRGB();
+      const colorAcento = this.UI.acento;
+      const colorHeader = this.UI.header;
+      const rgbAcento = this.UI.acentoRGB;
+      const rgbHeader = this.UI.headerRGB;
+      root.setProperty('--acento', colorAcento);
+      try {
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if(meta) meta.setAttribute('content', colorHeader);
+      } catch(e){}
 
       root.setProperty('--color-primario', colorAcento);
       root.setProperty('--color-primario-rgb', rgbAcento.join(','));

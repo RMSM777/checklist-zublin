@@ -1951,7 +1951,7 @@ async function aplicarMarca(){
      que en QC Digital el header sea navy y los acentos naranjos. */
   const emp = MARCA.empresa || {};
   document.documentElement.style.setProperty('--acento',
-    emp.colorPrimario || emp.colorFondoHeader || '#f5851f');
+    (MARCA.UI && MARCA.UI.acento) || '#f5851f'); /* pantalla siempre QC Digital; los PDF siguen con la marca de la empresa */
 
   MARCA.pintarHeaderHTML('logoImg');
 
