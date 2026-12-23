@@ -92,6 +92,12 @@
   .msg.ok{ display:block; background:rgba(46,125,50,.15); color:#8fe39a; border:1px solid rgba(46,125,50,.35); }
   .oculto{ display:none !important; }
   .ayuda-clave{ margin:0 0 20px; font-size:12px; color:var(--tenue); line-height:1.5; }
+  .link-olvide{ display:block; margin:14px auto 0; background:none; border:none; color:var(--naranjo-suave);
+                 font-size:13px; font-weight:700; cursor:pointer; font-family:inherit; text-decoration:underline; }
+  .caja-olvide{ margin-top:12px; padding:12px; border:1px solid var(--linea); border-radius:10px; background:rgba(255,255,255,.03); }
+  .btn-sec{ width:100%; padding:11px; border-radius:9px; border:1px solid var(--naranjo); background:transparent;
+            color:var(--naranjo-suave); font-weight:800; font-size:14px; cursor:pointer; font-family:inherit; }
+  .btn-sec:disabled{ opacity:.6; cursor:not-allowed; }
 </style>
 </head>
 <body>
@@ -128,6 +134,13 @@
           <div class="msg" id="msg"></div>
         </form>
 
+        <button type="button" id="btnOlvide" class="link-olvide">¿Olvidaste tu contraseña?</button>
+        <div id="cajaOlvide" class="oculto caja-olvide">
+          <p class="sub" style="margin:0 0 10px">Escribe tu correo arriba y toca <b>Enviar enlace</b>. Te llegará un correo para elegir una contraseña nueva (revisa también Spam).</p>
+          <button type="button" id="btnEnviarEnlace" class="btn-sec">Enviar enlace</button>
+          <div class="msg" id="msgOlvide"></div>
+        </div>
+
         <p class="nota"><b>Las cuentas las habilita el administrador del contrato.</b><br>
         ¿No puedes entrar? Contacta a tu inspector a cargo para que revise tu correo y clave.</p>
       </div>
@@ -147,7 +160,7 @@
           <div class="msg" id="msgRecuperar"></div>
         </form>
 
-        <p class="ayuda-clave">Si el enlace ya venció (dura 60 minutos) o ya fue usado, pídele a tu inspector a cargo que te envíe uno nuevo.</p>
+        <p class="ayuda-clave">Si el enlace ya venció (dura 60 minutos) o ya fue usado, vuelve a pedir uno con "¿Olvidaste tu contraseña?".</p>
       </div>
 
     </div>
@@ -313,11 +326,65 @@ document.getElementById('frmLogin').addEventListener('submit', async function(ev
     location.replace(destinoVolver());
   } catch(e){
     msg.textContent = e.message === '__SIN_SENAL__'
-      ? 'Sin conexión: para entrar la primera vez necesitas señal.'
-      : e.message === 'Invalid login credentials' ? 'Correo o contraseña incorrectos.'
+      ? (navigator.onLine
+          ? 'El servidor no responde (tienes señal, pero la base de datos no contesta). Espera unos minutos y vuelve a intentar; si sigue, avísale al administrador.'
+          : 'Sin conexión: para entrar la primera vez necesitas señal.')
+      : e.message === 'Invalid login credentials' ? 'Correo o contraseña incorrectos. Si no la recuerdas, usa "¿Olvidaste tu contraseña?".'
       : (e.message || 'No se pudo entrar.');
     msg.className = 'msg err';
     btn.disabled = false; btn.textContent = 'Ingresar';
+  }
+});
+
+/* ======================================================================
+   "¿Olvidaste tu contraseña?" (dic-2026). Solo para las cuentas que el
+   administrador habilitó: la base lo decide con la función
+   puede_recuperar_clave(correo) (tabla recuperacion_clave_habilitada),
+   así la lista de correos no queda escrita en este archivo público.
+   Si está habilitada, Supabase manda el correo con el enlace, que vuelve
+   a esta misma página y abre "Definir nueva contraseña" (más arriba).
+   ====================================================================== */
+document.getElementById('btnOlvide').addEventListener('click', function(){
+  document.getElementById('cajaOlvide').classList.toggle('oculto');
+});
+document.getElementById('btnEnviarEnlace').addEventListener('click', async function(){
+  const mail = document.getElementById('fCorreo').value.trim().toLowerCase();
+  const msg = document.getElementById('msgOlvide'), btn = this;
+  msg.className = 'msg';
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)){ msg.textContent = 'Escribe primero tu correo en el campo de arriba.'; msg.className = 'msg err'; return; }
+  btn.disabled = true; btn.textContent = 'Enviando…';
+  try {
+    const r1 = await pedirRed(SB_URL + '/rest/v1/rpc/puede_recuperar_clave', {
+      method:'POST', headers:{ 'apikey': SB_KEY, 'Content-Type':'application/json' },
+      body: JSON.stringify({ p_email: mail })
+    });
+    const ok = await leerJSON(r1);
+    if(!r1.ok) throw new Error('No se pudo comprobar la cuenta. Intenta de nuevo en unos minutos.');
+    if(ok !== true){
+      msg.textContent = 'Esta opción no está habilitada para esta cuenta. Contacta a tu inspector a cargo.';
+      msg.className = 'msg err'; return;
+    }
+    const destino = location.origin + location.pathname.replace(/[^\/]*$/, '') + 'login.html';
+    const r2 = await pedirRed(SB_URL + '/auth/v1/recover?redirect_to=' + encodeURIComponent(destino), {
+      method:'POST', headers:{ 'apikey': SB_KEY, 'Content-Type':'application/json' },
+      body: JSON.stringify({ email: mail })
+    });
+    const j = await leerJSON(r2);
+    if(!r2.ok){
+      const t = (j && (j.msg || j.error_description || j.message)) || '';
+      throw new Error(/rate|seconds|limit/i.test(t)
+        ? 'Ya se pidió un enlace hace muy poco. Espera unos minutos y revisa tu correo (también Spam).'
+        : 'No se pudo enviar el correo. Avísale al administrador.');
+    }
+    msg.textContent = 'Listo. Revisa tu correo (y Spam): el enlace dura 60 minutos.';
+    msg.className = 'msg ok';
+  } catch(e){
+    msg.textContent = e.message === '__SIN_SENAL__'
+      ? (navigator.onLine ? 'El servidor no responde. Intenta de nuevo en unos minutos.' : 'Sin conexión: necesitas señal para pedir el enlace.')
+      : e.message;
+    msg.className = 'msg err';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Enviar enlace';
   }
 });
 
