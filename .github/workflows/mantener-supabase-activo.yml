@@ -1,21 +1,25 @@
 # Mantiene despierta la base de Supabase de QC Digital.
-# El plan gratuito pausa el proyecto tras 7 dias sin uso; esto hace una
-# consulta liviana los lunes y jueves (nunca pasan mas de 4 dias).
+# El plan gratuito pausa el proyecto si no ve actividad. Antes solo se LEIA
+# una tabla 2 veces por semana y en dic-2026 igual se pauso; ahora corre
+# DOS VECES AL DIA y llama a latido(), que ESCRIBE una fila en la base.
 # Ubicacion en el repo: .github/workflows/mantener-supabase-activo.yml
 name: Mantener Supabase activo
 
 on:
   schedule:
-    - cron: '17 13 * * 1,4'   # lunes y jueves, 10:17 hora Chile (UTC-3)
+    - cron: '17 13 * * *'    # todos los dias, ~10:17 hora Chile (GitHub puede atrasarlo)
+    - cron: '47 1 * * *'     # segundo intento diario, ~22:47 hora Chile
   workflow_dispatch:          # boton "Run workflow" para probarlo a mano
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Consultar la base
+      - name: Latido en la base
         run: |
-          curl -fsS --retry 3 --retry-delay 20 \
-            "https://wbdmlwmnmompoamvlant.supabase.co/rest/v1/contratos?select=*&limit=1" \
-            -H "apikey: sb_publishable_0SWuQqmBvxJYNKIal8MQNQ_NbyEMCCe"
+          curl -fsS --retry 4 --retry-delay 30 -X POST \
+            "https://wbdmlwmnmompoamvlant.supabase.co/rest/v1/rpc/latido" \
+            -H "apikey: sb_publishable_0SWuQqmBvxJYNKIal8MQNQ_NbyEMCCe" \
+            -H "Content-Type: application/json" -d '{}'
+          echo
           echo "Supabase respondio OK"
