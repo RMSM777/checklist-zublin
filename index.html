@@ -8,14 +8,14 @@
 /* Si esto es un enlace de recuperacion de contraseña de Supabase
    (#access_token=...&type=recovery), hay que mandarlo a login.html
    CONSERVANDO el fragmento — el redirect normal de esta pagina
-   (location.replace('home.html') / meta refresh de abajo) lo pierde
+   (location.replace('app-inicio.html') / meta refresh de abajo) lo pierde
    porque apunta a una URL relativa sin fragmento, y el enlace queda
    inutil. Tiene que ir antes que el meta refresh para ganarle. */
 if(/(^|[#&])type=recovery(&|$)/.test(location.hash) || /(^|[#&])error=/.test(location.hash)){
   location.replace('login.html' + location.hash);
 }
 </script>
-<meta http-equiv="refresh" content="0; url=home.html">
+<meta http-equiv="refresh" content="0; url=app-inicio.html">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0d1526">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -27,13 +27,13 @@ if(/(^|[#&])type=recovery(&|$)/.test(location.hash) || /(^|[#&])error=/.test(loc
 </head>
 <body>
 <!--
-  index.html es SOLO un redirect a home.html. NO agregar contenido real
+  index.html es SOLO un redirect a app-inicio.html (el HUB, entrada principal desde dic-2026; home.html queda como interfaz secundaria). NO agregar contenido real
   aqui: home.html es la unica fuente del menu (dark mode, hub de
   borradores, version, etc. viven todos ahi). Duplicar contenido en
   este archivo fue justamente el bug que causo que index.html quedara
   desactualizado. Si necesitas cambiar el menu, edita home.html.
 -->
-<script>location.replace('home.html');</script>
-<noscript>Redirigiendo... si no avanza, <a href="home.html">entra aquí</a>.</noscript>
+<script>location.replace('app-inicio.html');</script>
+<noscript>Redirigiendo... si no avanza, <a href="app-inicio.html">entra aquí</a>.</noscript>
 </body>
 </html>

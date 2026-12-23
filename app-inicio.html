@@ -500,6 +500,9 @@
       <p class="titulillo" style="margin-top:20px;">Empresa activa</p>
       <div class="perfil-fila"><span id="selectorEmpresa" style="width:100%"></span></div>
 
+      <p class="titulillo" style="margin-top:20px;">Otras vistas</p>
+      <div class="perfil-fila"><a href="home.html" style="color:var(--acento);font-weight:700;text-decoration:none;">Menú clásico de reportes &rsaquo;</a></div>
+
       <button class="btn-salir" onclick="salir()">Cerrar sesión</button>
     </section>
   </div>
@@ -756,6 +759,15 @@ function irA(p){
   document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('act', b.dataset.p === p));
   window.scrollTo(0,0);
 }
+/* Volver desde un reporte con "Menu principal" abre la pestaña pedida
+   (ej. app-inicio.html#reportes). */
+function abrirTabDelHash(){
+  const h = (location.hash || '').replace('#','');
+  if(h && document.getElementById('p-' + h)){ try{ irA(h); }catch(e){} }
+}
+if(document.readyState === 'loading') window.addEventListener('DOMContentLoaded', abrirTabDelHash);
+else abrirTabDelHash();
+window.addEventListener('hashchange', abrirTabDelHash);
 
 function pintarEstado(){
   const el = document.getElementById('estadoLinea');
