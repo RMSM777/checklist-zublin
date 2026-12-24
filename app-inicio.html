@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="QC Digital">
 <script src="marca.js"></script>
+<script src="bitacora-datos.js"></script>
 <script src="xlsx.full.min.js"></script>
 <script src="jszip.min.js"></script>
 <style>
@@ -422,6 +423,15 @@
       <button class="btn-secundario" onclick="exportarExcel()">&#11015; Descargar planilla de DT</button>
       <p class="nota-exp" id="notaExp">Genera un libro de Excel (.xlsx) con el mismo formato que usan los otros reportes, con los datos de ahora.</p>
     </section>
+
+    <!-- Bitacora de turno (23-12-2026): resumen; el libro completo vive en bitacora-turno.html -->
+    <section style="padding-top:4px;">
+      <p class="titulillo">Bit&aacute;cora de turno</p>
+      <p class="nota-herr" id="bitTurno">Cargando&hellip;</p>
+      <div class="lista" id="listaBit"></div>
+      <a class="btn-grande" href="bitacora-turno.html">Abrir bit&aacute;cora</a>
+      <a class="btn-secundario" href="bitacora-turno.html?nueva=1" style="text-decoration:none;">+ Agregar tarea</a>
+    </section>
   </div>
 
   <div class="panel" id="p-reportes">
@@ -695,7 +705,7 @@ async function descargarLogReporte(tipoReporte, idSeguro, btn){
 function cuantosPendientes(){
   let cizdt = 0;
   try { cizdt = (JSON.parse(almacen.get(CLAVE_COLA) || '[]')).length; } catch(e){}
-  return cizdt + _colaReportesPendientesCache;
+  return cizdt + _colaReportesPendientesCache + BIT.cuantos();
 }
 
 /* ---------- Cola offline de los 11 reportes clasicos (IndexedDB) ----------
@@ -1490,6 +1500,37 @@ async function guardarAvanceDesarrollo(){
   }
 }
 
+/* ======================================================================
+   Bitacora de turno: resumen del turno en curso. Primero pinta lo que hay
+   guardado en el telefono (sirve sin señal) y despues sube/baja. Va aparte
+   de cargarTodo() para que un error aca no afecte al resto del Inicio.
+   ====================================================================== */
+function pintarBitacora(fallo){
+  const s = BIT.turnoActual(), r = BIT.delTurno(BIT.tareas(), s), cont = document.getElementById('listaBit');
+  const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const obs = r.abiertas.filter(t => t.estado === 'OBSERVACION').length;
+  document.getElementById('bitTurno').textContent = 'Turno ' + BIT.nomTurno(s.turno).toLowerCase() + ' ' + BIT.fmt(s.fecha)
+    + (BIT.info() || r.abiertas.length ? ' · ' + (r.abiertas.length - obs) + ' pendiente(s) · ' + obs + ' con observación · ' + r.listas.length + ' lista(s)' : '')
+    + (fallo ? ' · sin actualizar' : '');
+  cont.innerHTML = r.abiertas.slice(0,4).map(t => '<div class="fila"><span class="cuerpo"><span class="desc" style="display:block;overflow-wrap:anywhere;">' + esc(t.descripcion) + '</span>'
+    + '<span class="meta" style="display:block;overflow-wrap:anywhere;">Solicitado ' + BIT.corta(t.fecha_solicitud) + (t.estado === 'OBSERVACION' ? ' · Queda pendiente: ' + esc(t.observacion) : '') + '</span></span>'
+    + '<span class="pill ' + (t.estado === 'OBSERVACION' ? 'ABIERTA' : '') + '">' + (t.estado === 'OBSERVACION' ? 'CON OBS.' : 'PENDIENTE') + '</span></div>').join('')
+    || (BIT.info() ? '<div class="vacio">Sin tareas abiertas en este turno.</div>' : '');
+}
+async function cargarBitacora(){
+  let fallo = false;
+  try {
+    pintarBitacora();
+    if(navigator.onLine){
+      await BIT.sincronizar();
+      const i = BIT.info(), base = BIT.sumarDias(BIT.hoy(), -45);
+      await BIT.bajar(i && i.desde < base ? i.desde : base);
+    } else fallo = true;
+  } catch(e){ fallo = true; }
+  try { pintarBitacora(fallo); pintarEstado(); } catch(e){}
+}
+window.addEventListener('online', cargarBitacora);
+
 function salir(){
   const p = cuantosPendientes();
   if(p && !confirm('Quedan ' + p + ' registro(s) sin subir. Se mantienen guardados en este dispositivo. ¿Salir igual?')) return;
@@ -1543,6 +1584,7 @@ if(/(^|[#&])type=recovery(&|$)/.test(location.hash) || /(^|[#&])error=/.test(loc
   refrescarColaReportesPendientes();
   await aplicarMarca();
   pintarListaLogReportes();
+  cargarBitacora();
   await cargarTodo();
 })();
 </script>

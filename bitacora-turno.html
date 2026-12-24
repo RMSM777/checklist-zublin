@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Bitácora de turno · QC Digital</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d1526">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="QC Digital">
+<script src="marca.js"></script>
+<script src="xlsx.full.min.js" defer></script>
+<script src="bitacora-datos.js"></script>
+<style>
+  :root{
+    --rojo:#0d1526; --acento:#f5851f;
+    --ok:#2E7D32; --ok-suave:#EAF3EB; --alerta:#8F5500; --alerta-suave:#FBF1E0;
+    --critico:#C62828; --critico-suave:#FBEBEA; --info:#1F4E8C; --info-suave:#E8EFF8;
+    --fondo:#F2F3F5; --tarjeta:#fff; --linea:#E3E5E8; --texto:#1B1D21; --tenue:#626770;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body{ margin:0; background:var(--fondo); color:var(--texto); font-size:15px; line-height:1.45;
+        font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+        padding-bottom:calc(24px + env(safe-area-inset-bottom)); }
+  .wrap{ max-width:560px; margin:0 auto; }
+  .top{ background:var(--rojo); color:#fff; padding:12px 16px; padding-top:calc(12px + env(safe-area-inset-top)); display:flex; align-items:center; gap:12px; }
+  .top a{ color:#fff; text-decoration:none; font-weight:700; font-size:13.5px; min-height:44px; display:flex; align-items:center; }
+  .top h1{ font-size:17px; margin:0; line-height:1.2; }
+  .top .sub{ font-size:11.5px; opacity:.8; }
+  .estado{ display:flex; align-items:center; gap:7px; padding:6px 16px; font-size:12px; background:var(--ok-suave); color:#2b5c2e; border-bottom:1px solid var(--linea); }
+  .estado.off{ background:var(--alerta-suave); color:#7a4a05; }
+  .aviso{ margin:12px 16px 0; padding:10px 12px; border-radius:10px; font-size:13px; background:var(--critico-suave); color:#8c1d1d; }
+  .aviso button{ margin:8px 8px 0 0; }
+  section{ padding:14px 16px 0; }
+  h2{ font-size:14px; margin:0 0 8px; }
+  .caja{ background:var(--tarjeta); border:1px solid var(--linea); border-radius:12px; padding:12px; }
+  .navt{ display:flex; gap:8px; align-items:center; }
+  .navt .centro{ flex:1; text-align:center; }
+  .navt .centro b{ display:block; font-size:17px; }
+  .navt .centro span{ font-size:12px; color:var(--tenue); }
+  button,.btn{ font-family:inherit; font-size:13.5px; font-weight:700; border-radius:10px; border:1px solid var(--linea); background:var(--tarjeta); color:var(--texto); min-height:44px; padding:8px 12px; cursor:pointer; }
+  button:disabled{ opacity:.4; cursor:default; }
+  button.pri{ background:var(--acento); border-color:var(--acento); color:#fff; }
+  button.listo{ background:var(--ok); border-color:var(--ok); color:#fff; }
+  .flecha{ width:44px; padding:0; font-size:22px; }
+  .navt2{ display:grid; grid-template-columns:1fr auto; gap:8px; margin-top:10px; }
+  label{ display:block; font-size:12.5px; font-weight:600; color:var(--tenue); margin-bottom:3px; }
+  input,textarea{ width:100%; font-family:inherit; font-size:16px; padding:9px 10px; border:1px solid #C9CDD3; border-radius:9px; background:#fff; color:var(--texto); min-height:44px; }
+  textarea{ min-height:74px; resize:vertical; }
+  :focus-visible{ outline:2px solid var(--info); outline-offset:2px; }
+  .campo{ margin-bottom:10px; }
+  .dos{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
+  .error{ color:var(--critico); font-size:13px; font-weight:600; min-height:0; }
+  .acc{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .acc button{ flex:1 1 auto; }
+  .tarea{ background:var(--tarjeta); border:1px solid var(--linea); border-radius:12px; padding:12px; margin-bottom:8px; }
+  .tarea .cab{ display:flex; gap:10px; justify-content:space-between; align-items:flex-start; }
+  .tarea .desc{ font-weight:600; overflow-wrap:anywhere; white-space:pre-wrap; }
+  .pill{ flex:none; font-size:11.5px; font-weight:700; padding:3px 9px; border-radius:20px; background:var(--info-suave); color:var(--info); }
+  .pill.LISTO{ background:var(--ok-suave); color:var(--ok); } .pill.OBSERVACION{ background:var(--alerta-suave); color:var(--alerta); }
+  .pill.ANULADA{ background:#ECEEF0; color:#555B63; }
+  .meta{ font-size:12.5px; color:var(--tenue); margin-top:3px; overflow-wrap:anywhere; }
+  .obs{ margin-top:7px; padding:7px 10px; background:var(--alerta-suave); color:#6d4100; border-radius:8px; font-size:13.5px; overflow-wrap:anywhere; white-space:pre-wrap; }
+  .tarea.anulada .desc{ text-decoration:line-through; color:var(--tenue); font-weight:400; }
+  .sube{ color:var(--alerta); font-weight:700; }
+  .edit{ border-top:1px solid var(--linea); margin-top:10px; padding-top:10px; }
+  .hist{ margin:0; padding:0 0 0 18px; font-size:12.5px; color:var(--tenue); } .hist li{ margin-bottom:5px; overflow-wrap:anywhere; }
+  .vacio{ background:var(--tarjeta); border:1px dashed #C9CDD3; border-radius:12px; padding:16px; text-align:center; color:var(--tenue); font-size:13.5px; margin-bottom:8px; }
+  .nota{ font-size:12.5px; color:var(--tenue); margin:6px 0 0; }
+  #txtResumen{ min-height:180px; font-size:13.5px; margin-top:10px; }
+  [hidden]{ display:none !important; }
+  @media (min-width:860px){
+    body{ padding:28px 16px; }
+    .wrap{ max-width:760px; border-radius:16px; overflow:hidden; box-shadow:0 10px 34px rgba(13,21,38,.14); border:1px solid var(--linea); padding-bottom:20px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a href="app-inicio.html" aria-label="Volver al inicio">&lsaquo; Inicio</a>
+    <div><h1>Bitácora de turno</h1><div class="sub" id="contrato">Libro compartido del contrato</div></div>
+  </header>
+  <div class="estado" id="estado" aria-live="polite">Cargando…</div>
+  <div class="aviso" id="aviso" role="alert" hidden></div>
+
+  <section>
+    <div class="caja">
+      <div class="navt">
+        <button class="flecha" onclick="irTurno(-1)" aria-label="Turno anterior">&lsaquo;</button>
+        <div class="centro" aria-live="polite"><b id="tTitulo"></b><span id="tSub"></span></div>
+        <button class="flecha" id="btnSig" onclick="irTurno(1)" aria-label="Turno siguiente">&rsaquo;</button>
+      </div>
+      <div class="navt2">
+        <input type="date" id="irFecha" aria-label="Ir a una fecha" onchange="irAFecha(this.value)">
+        <button id="btnAhora" onclick="irAhora()">Turno actual</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <button class="pri" style="width:100%" id="btnNueva" onclick="abrirNueva()">+ Agregar tarea</button>
+    <form class="caja" id="fNueva" hidden onsubmit="return guardarNueva(event)" novalidate>
+      <h2 id="nTitulo">Nueva tarea</h2>
+      <div class="campo"><label for="nDesc">Qué solicitan</label><textarea id="nDesc" maxlength="1000" aria-describedby="nErr"></textarea></div>
+      <div class="dos">
+        <div class="campo"><label for="nSol">Fecha de solicitud</label><input type="date" id="nSol" aria-describedby="nErr"></div>
+        <div class="campo"><label for="nQuien">Quién lo pide (opcional)</label><input id="nQuien" maxlength="120" autocomplete="off"></div>
+      </div>
+      <div class="error" id="nErr" aria-live="polite"></div>
+      <div class="acc"><button type="button" onclick="cerrarNueva()">Cancelar</button><button class="pri" type="submit">Guardar tarea</button></div>
+    </form>
+  </section>
+
+  <section><h2 id="hAbiertas">Por hacer</h2><div id="lAbiertas"></div></section>
+  <section><h2 id="hListas">Listas en este turno</h2><div id="lListas"></div></section>
+  <section id="sAnuladas" hidden><h2>Anuladas</h2><div id="lAnuladas"></div></section>
+
+  <section>
+    <h2>Cambio de turno</h2>
+    <div class="caja">
+      <button style="width:100%" onclick="resumenDiario()">Resumen de este turno</button>
+      <div class="dos" style="margin-top:12px">
+        <div><label for="cDesde">Ciclo desde</label><input type="date" id="cDesde"></div>
+        <div><label for="cHasta">Hasta</label><input type="date" id="cHasta"></div>
+      </div>
+      <div class="acc"><button onclick="resumenCiclo()">Resumen del ciclo</button><button onclick="excelCiclo()">Excel del ciclo</button></div>
+      <div class="nota" id="rNota" aria-live="polite">El resumen sale como texto, listo para pegar en el informe, un correo o WhatsApp.</div>
+      <div id="rCaja" hidden>
+        <textarea id="txtResumen" aria-label="Resumen" readonly></textarea>
+        <button class="pri" style="width:100%;margin-top:8px" onclick="copiar()">Copiar resumen</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* Conexion: el mismo bloque de app-inicio.html, misma sesion para toda la suite */
+const SB_URL = 'https://wbdmlwmnmompoamvlant.supabase.co';
+const SB_KEY = 'sb_publishable_0SWuQqmBvxJYNKIal8MQNQ_NbyEMCCe';
+const CLAVE_SESION = 'cizdt_sesion';
+const CLAVE_COLA   = 'cizdt_cola_v1';
+
+const almacen = (function(){
+  let mem = {}, ok = false;
+  try { localStorage.setItem('__t','1'); localStorage.removeItem('__t'); ok = true; } catch(e){}
+  return {
+    get(k){ try { return ok ? localStorage.getItem(k) : (k in mem ? mem[k] : null); } catch(e){ return null; } },
+    set(k,v){ try { ok ? localStorage.setItem(k,v) : (mem[k]=v); } catch(e){ mem[k]=v; } },
+    del(k){ try { ok ? localStorage.removeItem(k) : delete mem[k]; } catch(e){} }
+  };
+})();
+
+async function pedirRed(url, opts){
+  try { return await fetch(url, opts); }
+  catch(e){ const err = new Error('__SIN_SENAL__'); err.red = true; throw err; }
+}
+async function leerJSON(r){
+  const txt = await r.text();
+  if(txt === '') return null;
+  try { return JSON.parse(txt); }
+  catch(e){
+    const err = new Error(!navigator.onLine || r.status === 503
+      ? '__SIN_SENAL__'
+      : 'La respuesta no vino de la base. Puede que la sesión de acceso haya vencido.');
+    throw err;
+  }
+}
+
+const SB = {
+  ses: null,
+  cargar(){ try { this.ses = JSON.parse(almacen.get(CLAVE_SESION) || 'null'); } catch(e){ this.ses = null; } return this.ses; },
+  guardar(){ try { almacen.set(CLAVE_SESION, JSON.stringify(this.ses)); } catch(e){} },
+  limpiar(){ this.ses = null; almacen.del(CLAVE_SESION); },
+
+  async refrescar(){
+    if(!this.ses || !this.ses.refresh) throw new Error('Sin sesion');
+    const r = await pedirRed(SB_URL + '/auth/v1/token?grant_type=refresh_token', {
+      method:'POST', headers:{ 'apikey': SB_KEY, 'Content-Type':'application/json' },
+      body: JSON.stringify({ refresh_token: this.ses.refresh })
+    });
+    const j = await leerJSON(r);
+    if(!r.ok) throw new Error('Sesion expirada');
+    this.ses.access = j.access_token;
+    this.ses.refresh = j.refresh_token || this.ses.refresh;
+    this.ses.vence = Date.now() + ((j.expires_in||3600)*1000);
+    this.guardar(); return this.ses;
+  },
+  async consultar(tabla, query){
+    const r = await pedirRed(SB_URL + '/rest/v1/' + tabla + '?' + query, {
+      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + (this.ses ? this.ses.access : '') }
+    });
+    const j = await leerJSON(r);
+    if(!r.ok) throw new Error((j && j.message) || ('Error al leer ' + tabla));
+    return j || [];
+  },
+
+  /* Inserta o, si ya existe una fila con el mismo valor en conflictoCol
+     (ej. la misma fecha), la sobrescribe. Se usa para la tarjeta de
+     avance de desarrollo: cargar el mismo día dos veces corrige el dato
+     en vez de duplicarlo. */
+  async upsertar(tabla, filas, conflictoCol){
+    const r = await pedirRed(SB_URL + '/rest/v1/' + tabla + '?on_conflict=' + conflictoCol, {
+      method:'POST',
+      headers: {
+        'apikey': SB_KEY, 'Authorization': 'Bearer ' + (this.ses ? this.ses.access : ''),
+        'Content-Type':'application/json', 'Prefer':'resolution=merge-duplicates,return=representation'
+      },
+      body: JSON.stringify(filas)
+    });
+    const j = await leerJSON(r);
+    if(!r.ok) throw new Error((j && (j.message || j.hint)) || ('Error al guardar en ' + tabla));
+    return j;
+  }
+};
+
+
+/* ====================================================================== */
+let S = BIT.turnoActual();        /* turno que se esta mirando */
+let EDIT = null;                  /* { id, modo } tarjeta con formulario abierto */
+let CONTRATO = null, ERROR_RED = '';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ETI = { PENDIENTE:'Pendiente', OBSERVACION:'Con observación', LISTO:'Listo' };
+const nomS = s => 'Turno ' + BIT.nomTurno(s.turno).toLowerCase() + ' ' + BIT.fmt(s.fecha);
+const esActual = () => { const a = BIT.turnoActual(); return a.fecha === S.fecha && a.turno === S.turno; };
+
+function pintarEstado(){
+  const n = BIT.cuantos(), on = navigator.onLine, i = BIT.info(), e = $('estado');
+  e.classList.toggle('off', !on || n > 0 || !!ERROR_RED);
+  let t = !on ? 'Sin señal: puedes seguir anotando, se sube al volver la conexión' : (ERROR_RED || 'Conectado');
+  if(n) t += ' · ' + n + ' por subir';
+  if((!on || ERROR_RED) && i) t += ' · datos del ' + new Date(i.bajado).toLocaleString('es-CL', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+  e.textContent = t;
+  const er = BIT.conError(), a = $('aviso');
+  a.hidden = !er.length;
+  if(er.length) a.innerHTML = 'La base rechazó ' + er.length + ' anotación(es): ' + esc(er[0].error)
+    + '<br><button onclick="reintentar()">Reintentar</button><button onclick="descartar()">Descartar</button>';
+}
+
+function tarjeta(t, grupo){
+  const est = t.anulada ? 'ANULADA' : (grupo === 'abiertas' && t.estado === 'LISTO' ? 'PENDIENTE' : t.estado);
+  const viene = BIT.clave(t.fecha_turno, t.turno) < BIT.clave(S.fecha, S.turno);
+  let h = '<article class="tarea' + (t.anulada ? ' anulada' : '') + '"><div class="cab"><div class="desc">' + esc(t.descripcion) + '</div>'
+    + '<span class="pill ' + est + '">' + (est === 'ANULADA' ? 'Anulada' : ETI[est]) + '</span></div>'
+    + '<div class="meta">Solicitado ' + BIT.corta(t.fecha_solicitud) + (t.solicitante ? ' por ' + esc(t.solicitante) : '')
+    + (t.fecha_realizado && !(grupo === 'abiertas' && t.estado === 'LISTO') ? ' · Realizado ' + BIT.corta(t.fecha_realizado) : '') + '</div>'
+    + '<div class="meta">' + (t.creado_por ? 'Anotó ' + esc(t.creado_por) : 'Anotada') + (viene ? ', viene del turno ' + BIT.nomTurno(t.turno).toLowerCase() + ' ' + BIT.corta(t.fecha_turno) : '')
+    + (t.estado === 'LISTO' && grupo === 'listas' && t.actualizado_por ? ' · Cerró ' + esc(t.actualizado_por) : '')
+    + (t._sube ? ' · <span class="sube">por subir</span>' : '') + '</div>';
+  if(t.observacion) h += '<div class="obs">' + (t.estado === 'LISTO' ? 'Observación: ' : 'Queda pendiente: ') + esc(t.observacion) + '</div>';
+  if(t.anulada && t.motivo_anulacion) h += '<div class="meta">Motivo: ' + esc(t.motivo_anulacion) + '</div>';
+  if(grupo === 'abiertas' && t.estado === 'LISTO') h += '<div class="meta">Quedó abierta en este turno. Lista en el turno ' + BIT.nomTurno(t.cierre_turno).toLowerCase() + ' ' + BIT.corta(t.cierre_fecha) + '.</div>';
+
+  const b = (modo, txt, c) => '<button class="' + (c||'') + '" onclick="editar(\'' + t.id + '\',\'' + modo + '\')">' + txt + '</button>';
+  if(EDIT && EDIT.id === t.id) h += formulario(t);
+  else if(t.anulada) h += '<div class="acc">' + b('hist','Historial') + '</div>';
+  else if(t.estado === 'LISTO') h += '<div class="acc">' + (grupo === 'listas' ? b('reabrir','Reabrir') : '') + b('hist','Historial') + '</div>';
+  else h += '<div class="acc">' + b('listo','Listo','listo') + b('obs', t.estado === 'OBSERVACION' ? 'Cambiar observación' : 'Con observación') + b('mas','Más') + '</div>';
+  return h + '</article>';
+}
+
+function formulario(t){
+  const m = EDIT.modo, x = '<div class="error" id="eErr" aria-live="polite"></div>';
+  const pie = (txt, fn) => x + '<div class="acc"><button onclick="editar()">Volver</button>' + (fn ? '<button class="pri" onclick="' + fn + '">' + txt + '</button>' : '') + '</div></div>';
+  const fecha = '<div class="campo"><label for="eReal">Fecha de realizado</label><input type="date" id="eReal" aria-describedby="eErr" value="' + (t.fecha_realizado || BIT.hoy()) + '"></div>';
+  if(m === 'listo') return '<div class="edit">' + fecha + '<p class="nota">Queda cerrada en: ' + nomS(S).toLowerCase() + '.</p>' + pie('Marcar listo','guardarListo()');
+  if(m === 'obs') return '<div class="edit"><div class="campo"><label for="eObs">Qué falta o quedó observado</label><textarea id="eObs" maxlength="1000" aria-describedby="eErr">' + esc(t.observacion) + '</textarea></div>' + fecha + '<p class="nota">Sigue abierta y pasa al turno siguiente hasta marcarla lista.</p>' + pie('Guardar observación','guardarObs()');
+  if(m === 'mas') return '<div class="edit"><div class="acc"><button onclick="editar(\'' + t.id + '\',\'texto\')">Corregir</button><button onclick="editar(\'' + t.id + '\',\'hist\')">Historial</button><button onclick="editar(\'' + t.id + '\',\'anular\')">Anular</button><button onclick="editar()">Volver</button></div></div>';
+  if(m === 'texto') return '<div class="edit"><div class="campo"><label for="eDesc">Qué solicitan</label><textarea id="eDesc" maxlength="1000" aria-describedby="eErr">' + esc(t.descripcion) + '</textarea></div><div class="dos"><div class="campo"><label for="eSol">Fecha de solicitud</label><input type="date" id="eSol" value="' + t.fecha_solicitud + '"></div><div class="campo"><label for="eQuien">Quién lo pide</label><input id="eQuien" maxlength="120" value="' + esc(t.solicitante) + '"></div></div>' + pie('Guardar corrección','guardarTexto()');
+  if(m === 'anular') return '<div class="edit"><div class="campo"><label for="eMot">Motivo de la anulación</label><input id="eMot" maxlength="300" aria-describedby="eErr"></div><p class="nota">No se borra: queda tachada en su turno, con tu nombre en el historial.</p>' + pie('Anular tarea','guardarAnular()');
+  if(m === 'reabrir') return '<div class="edit"><p class="nota">Vuelve a quedar pendiente y pasa de turno en turno hasta cerrarla otra vez.</p>' + pie('Reabrir tarea','guardarReabrir()');
+  return '<div class="edit"><ol class="hist" id="eHist"><li>Cargando…</li></ol>' + pie();
+}
+
+function pintar(){
+  const r = BIT.delTurno(BIT.tareas(), S), lim = BIT.turnoActual();
+  $('tTitulo').textContent = nomS(S);
+  $('tSub').textContent = (esActual() ? 'Turno actual · ' : '') + (S.turno === 'DIA' ? '08:00 a 20:00' : '20:00 a 08:00 del ' + BIT.corta(BIT.sumarDias(S.fecha,1)));
+  $('btnSig').disabled = BIT.clave(S.fecha,S.turno) >= BIT.clave(lim.fecha,lim.turno);
+  $('btnAhora').disabled = esActual();
+  $('irFecha').value = S.fecha; $('irFecha').max = lim.fecha;
+  $('hAbiertas').textContent = (esActual() ? 'Por hacer' : 'Quedó abierto') + ' (' + r.abiertas.length + ')';
+  $('hListas').textContent = 'Listas en este turno (' + r.listas.length + ')';
+  $('lAbiertas').innerHTML = r.abiertas.map(t => tarjeta(t,'abiertas')).join('') || '<div class="vacio">Sin tareas abiertas en este turno.</div>';
+  $('lListas').innerHTML = r.listas.map(t => tarjeta(t,'listas')).join('') || '<div class="vacio">Todavía no hay tareas cerradas en este turno.</div>';
+  $('sAnuladas').hidden = !r.anuladas.length;
+  $('lAnuladas').innerHTML = r.anuladas.map(t => tarjeta(t,'anuladas')).join('');
+  pintarEstado();
+}
+
+/* ---------- Moverse por el libro ---------- */
+async function irA(s){
+  const lim = BIT.turnoActual();
+  S = BIT.clave(s.fecha,s.turno) > BIT.clave(lim.fecha,lim.turno) ? lim : s;
+  EDIT = null; $('rCaja').hidden = true; cerrarNueva(); pintar();
+  await asegurar(S.fecha);
+}
+const irTurno = n => irA(BIT.mover(S, n));
+const irAhora = () => irA(BIT.turnoActual());
+const irAFecha = f => { if(f) irA({ fecha:f, turno:S.turno }); };
+
+/* Si se retrocede mas alla de lo bajado, se baja ese tramo */
+async function asegurar(fecha){
+  const i = BIT.info();
+  if(i && i.desde <= fecha) return true;
+  return refrescar(BIT.sumarDias(fecha, -15));
+}
+
+/* ---------- Guardar ---------- */
+function abrirNueva(){
+  $('fNueva').hidden = false; $('btnNueva').hidden = true;
+  $('nTitulo').textContent = 'Nueva tarea en ' + nomS(S).toLowerCase();
+  $('nSol').value = esActual() ? BIT.hoy() : S.fecha; $('nSol').max = BIT.hoy(); $('nErr').textContent = ''; $('nDesc').focus();
+}
+function cerrarNueva(){ $('fNueva').hidden = true; $('btnNueva').hidden = false; }
+const LLENO = 'El teléfono no tiene espacio para guardar. No cierres la página: libera espacio y reintenta.';
+function guardarNueva(ev){
+  ev.preventDefault();
+  const d = $('nDesc').value.trim(), f = $('nSol').value;
+  if(!d){ $('nErr').textContent = 'Escribe qué solicitan.'; $('nDesc').focus(); return false; }
+  if(!f || f > BIT.hoy()){ $('nErr').textContent = 'Revisa la fecha de solicitud: no puede ser futura.'; $('nSol').focus(); return false; }
+  const ok = BIT.crear({ fecha_turno:S.fecha, turno:S.turno, fecha_solicitud:f, descripcion:d, solicitante:$('nQuien').value.trim() || null });
+  if(!ok){ $('nErr').textContent = LLENO; return false; }
+  $('nDesc').value = ''; $('nQuien').value = ''; cerrarNueva(); pintar(); subir();
+  return false;
+}
+function editar(id, modo){
+  EDIT = id ? { id, modo } : null; pintar();
+  if(modo === 'hist') verHistorial(id);
+  const c = document.querySelector('.edit textarea, .edit input'); if(c) c.focus();
+}
+const actual = () => BIT.tareas().find(t => t.id === EDIT.id);
+function aplicar(datos){
+  if(!BIT.cambiar(EDIT.id, datos)){ $('eErr').textContent = LLENO; return; }
+  EDIT = null; pintar(); subir();
+}
+function fechaReal(t){
+  const f = $('eReal').value;
+  if(!f){ $('eErr').textContent = 'Falta la fecha de realizado.'; return null; }
+  if(f > BIT.hoy()){ $('eErr').textContent = 'La fecha de realizado no puede ser futura.'; return null; }
+  if(f < t.fecha_solicitud){ $('eErr').textContent = 'No puede ser anterior a la solicitud (' + BIT.fmt(t.fecha_solicitud) + ').'; return null; }
+  return f;
+}
+function guardarListo(){ const f = fechaReal(actual()); if(f) aplicar({ estado:'LISTO', fecha_realizado:f, cierre_fecha:S.fecha, cierre_turno:S.turno }); }
+function guardarObs(){
+  const o = $('eObs').value.trim();
+  if(!o){ $('eErr').textContent = 'Escribe qué quedó pendiente.'; $('eObs').focus(); return; }
+  const f = fechaReal(actual()); if(f) aplicar({ estado:'OBSERVACION', observacion:o, fecha_realizado:f, cierre_fecha:null, cierre_turno:null });
+}
+function guardarTexto(){
+  const t = actual(), d = $('eDesc').value.trim(), f = $('eSol').value;
+  if(!d){ $('eErr').textContent = 'Escribe qué solicitan.'; return; }
+  if(!f || f > BIT.hoy() || (t.fecha_realizado && f > t.fecha_realizado)){ $('eErr').textContent = 'Revisa la fecha de solicitud: no puede ser futura ni posterior a la de realizado.'; return; }
+  aplicar({ descripcion:d, fecha_solicitud:f, solicitante:$('eQuien').value.trim() || null });
+}
+function guardarAnular(){ const m = $('eMot').value.trim(); if(!m){ $('eErr').textContent = 'Escribe el motivo.'; return; } aplicar({ anulada:true, motivo_anulacion:m }); }
+function guardarReabrir(){ const t = actual(); aplicar({ estado: t.observacion ? 'OBSERVACION' : 'PENDIENTE', fecha_realizado: t.observacion ? t.fecha_realizado : null, cierre_fecha:null, cierre_turno:null }); }
+
+async function verHistorial(id){
+  const N = { CREADA:'Anotada', EDITADA:'Corregida', ANULADA:'Anulada', LISTO:'Marcada lista', OBSERVACION:'Con observación', PENDIENTE:'Reabierta' };
+  let h;
+  try {
+    const filas = await BIT.historial(id);
+    h = filas.map(f => {
+      const a = f.antes, d = f.despues; let x = '';
+      if(f.accion === 'OBSERVACION') x = ': ' + d.observacion;
+      if(f.accion === 'ANULADA') x = ': ' + (d.motivo_anulacion || '');
+      if(f.accion === 'EDITADA' && a){
+        if(a.descripcion !== d.descripcion) x += '. Antes decía: ' + a.descripcion;
+        if(a.observacion !== d.observacion) x += '. Observación anterior: ' + (a.observacion || 'ninguna');
+        if(a.fecha_solicitud !== d.fecha_solicitud) x += '. Solicitud antes: ' + BIT.fmt(a.fecha_solicitud);
+      }
+      return '<li>' + new Date(f.registrado_at).toLocaleString('es-CL', { dateStyle:'short', timeStyle:'short' }) + ' · ' + esc(f.usuario || '—') + ' · ' + esc((N[f.accion]||f.accion) + x) + '</li>';
+    }).join('') || '<li>Todavía no sube a la base.</li>';
+  } catch(e){ h = '<li>El historial se consulta con señal.</li>'; }
+  const c = $('eHist'); if(c && EDIT && EDIT.id === id) c.innerHTML = h;
+}
+
+/* ---------- Subir y bajar ---------- */
+async function subir(){
+  try { await BIT.sincronizar(); ERROR_RED = ''; }
+  catch(e){ if(manejarSesion(e)) return; ERROR_RED = navigator.onLine ? 'No se pudo subir por ahora' : ''; }
+  repintarSuave();
+}
+async function refrescar(desde){
+  const i = BIT.info(), base = BIT.sumarDias(BIT.hoy(), -45);
+  let d = desde || (i && i.desde) || base; if(d > base) d = base;
+  if(!navigator.onLine){ pintarEstado(); return false; }
+  try { await BIT.sincronizar(); await BIT.bajar(d); ERROR_RED = ''; repintarSuave(); return true; }
+  catch(e){ if(manejarSesion(e)) return false; ERROR_RED = e.message === '__SIN_SENAL__' ? 'Sin conexión con la base' : 'No se pudo leer la base'; pintarEstado(); return false; }
+}
+/* No redibujar encima de alguien que esta escribiendo */
+function repintarSuave(){ if(EDIT) pintarEstado(); else pintar(); }
+function manejarSesion(e){
+  if(!e || e.message !== 'Sesion expirada') return false;
+  SB.limpiar(); location.replace('login.html?volver=bitacora-turno.html'); return true;
+}
+function reintentar(){ BIT.reintentarErrores(); subir(); }
+function descartar(){ if(confirm('Se pierden las anotaciones rechazadas que siguen en este teléfono. ¿Descartar?')){ BIT.descartarErrores(); EDIT = null; pintar(); } }
+
+/* ---------- Resumenes ---------- */
+function linea(t, n, ciclo, abierta){
+  let x = n + '. ' + t.descripcion.replace(/\s+/g,' ') + ' (solicitado ' + BIT.corta(t.fecha_solicitud) + (t.solicitante ? ' por ' + t.solicitante : '');
+  if(!abierta) x += ', realizado ' + BIT.corta(t.fecha_realizado) + (ciclo ? ', turno ' + BIT.nomTurno(t.cierre_turno).toLowerCase() + ' ' + BIT.corta(t.cierre_fecha) : '');
+  else if(t.estado === 'OBSERVACION' && t.fecha_realizado) x += ', realizado ' + BIT.corta(t.fecha_realizado);
+  x += ')';
+  if(t.observacion && t.estado !== 'LISTO') x += '\n   Queda pendiente: ' + t.observacion.replace(/\s+/g,' ');
+  return x;
+}
+function armar(titulo, listas, abiertas, ciclo){
+  const obs = abiertas.filter(t => t.estado === 'OBSERVACION'), pen = abiertas.filter(t => t.estado !== 'OBSERVACION');
+  const blo = (n, l, ab) => n + ' (' + l.length + ')\n' + (l.map((t,i) => linea(t, i+1, ciclo, ab)).join('\n') || 'Sin registros');
+  return 'BITÁCORA DE CALIDAD' + (CONTRATO ? ' ' + CONTRATO.codigo : '') + '\n' + titulo + '\n\n'
+    + blo('REALIZADO', listas) + '\n\n' + blo('CON OBSERVACIÓN', obs, true) + '\n\n' + blo('PENDIENTE', pen, true);
+}
+function mostrar(txt){
+  $('txtResumen').value = txt + (BIT.cuantos() ? '\n\n(Incluye anotaciones de este teléfono que aún no suben)' : '');
+  $('rCaja').hidden = false; $('rNota').textContent = navigator.onLine && !ERROR_RED ? 'Revísalo y cópialo.' : 'Hecho con lo último guardado en este teléfono: puede faltar lo que anotaron otros.';
+}
+async function resumenDiario(){
+  await refrescar(); const r = BIT.delTurno(BIT.tareas(), S);
+  mostrar(armar(nomS(S), r.listas, r.abiertas, false));
+}
+async function datosCiclo(){
+  const a = $('cDesde').value, b = $('cHasta').value;
+  if(!a || !b || a > b){ $('rNota').textContent = 'Revisa las fechas del ciclo: "desde" tiene que ser anterior a "hasta".'; return null; }
+  const i = BIT.info(); await refrescar(i && i.desde <= a ? i.desde : a);
+  const k = BIT.info();
+  if(!k || k.desde > a){ $('rNota').textContent = 'Ese período no está guardado en el teléfono. Inténtalo con señal.'; return null; }
+  return Object.assign({ a, b }, BIT.delCiclo(BIT.tareas(), a, b));
+}
+async function resumenCiclo(){
+  const r = await datosCiclo(); if(!r) return;
+  mostrar(armar('Ciclo del ' + BIT.fmt(r.a) + ' al ' + BIT.fmt(r.b), r.listas, r.abiertas, true));
+}
+async function excelCiclo(){
+  const r = await datosCiclo(); if(!r) return;
+  if(typeof XLSX === 'undefined'){ $('rNota').textContent = 'No cargó el generador de Excel. Inténtalo con señal.'; return; }
+  const F = iso => { if(!iso) return ''; const p = iso.split('-').map(Number); return new Date(p[0], p[1]-1, p[2]); };
+  const fila = (t, ab) => [F(t.fecha_solicitud), t.descripcion, t.solicitante || '', ab && t.estado === 'LISTO' ? '' : F(t.fecha_realizado),
+    ab ? (t.estado === 'OBSERVACION' ? 'Con observación' : 'Pendiente') : 'Listo', t.observacion || '',
+    BIT.nomTurno(t.turno) + ' ' + BIT.fmt(t.fecha_turno), ab ? '' : BIT.nomTurno(t.cierre_turno) + ' ' + BIT.fmt(t.cierre_fecha), t.creado_por || '', ab ? '' : (t.actualizado_por || '')];
+  const ws = XLSX.utils.aoa_to_sheet([['Fecha de solicitud','Qué solicitan','Quién lo pide','Fecha de realizado','Estado','Observación','Turno en que se anotó','Turno de cierre','Anotó','Último cambio']]
+    .concat(r.listas.map(t => fila(t,false)), r.abiertas.map(t => fila(t,true))), { dateNF:'dd/mm/yyyy' });
+  ws['!cols'] = [17,48,20,17,16,40,20,20,9,13].map(w => ({ wch:w }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Bitácora');
+  const n = 'Bitacora_' + r.a + '_a_' + r.b + '.xlsx';
+  XLSX.writeFile(wb, n); $('rNota').textContent = 'Descargado: ' + n;
+}
+async function copiar(){
+  const t = $('txtResumen'); let ok = false;
+  try { await navigator.clipboard.writeText(t.value); ok = true; }
+  catch(e){ t.focus(); t.select(); try { ok = document.execCommand('copy'); } catch(e2){} }
+  $('rNota').textContent = ok ? 'Copiado. Ya puedes pegarlo.' : 'No se pudo copiar solo: mantén presionado el texto y elige Copiar.';
+}
+
+/* ---------- Arranque ---------- */
+window.addEventListener('online', () => { pintarEstado(); refrescar(); });
+window.addEventListener('offline', pintarEstado);
+document.addEventListener('visibilitychange', () => { if(!document.hidden && SB.ses) refrescar(); });
+if('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('service-worker.js').catch(console.error));
+
+(async function(){
+  SB.cargar();
+  if(!SB.ses || !SB.ses.refresh){ location.replace('login.html?volver=bitacora-turno.html'); return; }
+  $('cHasta').value = BIT.hoy(); $('cDesde').value = BIT.sumarDias(BIT.hoy(), -9);
+  pintar();
+  if(/[?&]nueva=1/.test(location.search)) abrirNueva();
+  if(typeof MARCA !== 'undefined'){
+    try { await MARCA.iniciar(); } catch(e){}
+    try { MARCA.aplicarCSS(); const m = MARCA.empresa || {}; document.documentElement.style.setProperty('--acento', m.colorPrimario || m.colorFondoHeader || '#f5851f'); } catch(e){}
+  }
+  await refrescar();
+  try {
+    const c = await SB.consultar('v_mi_contrato', 'select=codigo&limit=1');
+    if(c && c[0]){ CONTRATO = c[0]; $('contrato').textContent = 'Libro compartido · ' + CONTRATO.codigo; }
+  } catch(e){}
+})();
+</script>
+</body>
+</html>
