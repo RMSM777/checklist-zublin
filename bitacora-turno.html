@@ -10,11 +10,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="QC Digital">
-<script src="marca.js"></script>
 <script src="xlsx.full.min.js" defer></script>
 <script src="bitacora-datos.js"></script>
 <style>
   :root{
+    /* En pantalla, siempre QC Digital (decision de Rodrigo, 23-12-2026) */
     --rojo:#0d1526; --acento:#f5851f;
     --ok:#2E7D32; --ok-suave:#EAF3EB; --alerta:#8F5500; --alerta-suave:#FBF1E0;
     --critico:#C62828; --critico-suave:#FBEBEA; --info:#1F4E8C; --info-suave:#E8EFF8;
@@ -42,7 +42,7 @@
   .navt .centro span{ font-size:12px; color:var(--tenue); }
   button,.btn{ font-family:inherit; font-size:13.5px; font-weight:700; border-radius:10px; border:1px solid var(--linea); background:var(--tarjeta); color:var(--texto); min-height:44px; padding:8px 12px; cursor:pointer; }
   button:disabled{ opacity:.4; cursor:default; }
-  button.pri{ background:var(--acento); border-color:var(--acento); color:#fff; }
+  button.pri{ background:var(--acento); border-color:var(--acento); color:#0d1526; }
   button.listo{ background:var(--ok); border-color:var(--ok); color:#fff; }
   .flecha{ width:44px; padding:0; font-size:22px; }
   .navt2{ display:grid; grid-template-columns:1fr auto; gap:8px; margin-top:10px; }
@@ -469,10 +469,6 @@ if('serviceWorker' in navigator) window.addEventListener('load', () => navigator
   $('cHasta').value = BIT.hoy(); $('cDesde').value = BIT.sumarDias(BIT.hoy(), -9);
   pintar();
   if(/[?&]nueva=1/.test(location.search)) abrirNueva();
-  if(typeof MARCA !== 'undefined'){
-    try { await MARCA.iniciar(); } catch(e){}
-    try { MARCA.aplicarCSS(); const m = MARCA.empresa || {}; document.documentElement.style.setProperty('--acento', m.colorPrimario || m.colorFondoHeader || '#f5851f'); } catch(e){}
-  }
   await refrescar();
   try {
     const c = await SB.consultar('v_mi_contrato', 'select=codigo&limit=1');

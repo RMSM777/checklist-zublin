@@ -773,11 +773,12 @@ window.addEventListener('online', refrescarColaReportesPendientes);
 async function aplicarMarca(){
   if(typeof MARCA === 'undefined') return;
   try { await MARCA.iniciar(); } catch(e){}
-  MARCA.aplicarCSS();
-  const emp = MARCA.empresa || {};
-  document.documentElement.style.setProperty('--acento',
-    emp.colorPrimario || emp.colorFondoHeader || '#f5851f');
-  MARCA.pintarHeaderHTML('logoImg');
+  /* En pantalla el HUB va SIEMPRE con los colores y el logo de QC Digital
+     (decision de Rodrigo, 23-12-2026): los colores son los del :root de
+     arriba. MARCA.empresa no se toca, porque de ella salen los PDF, que
+     siguen con la marca Zublin. */
+  const logo = document.getElementById('logoImg');
+  if(logo && MARCA.logoQCDigitalDataUrl){ logo.src = MARCA.logoQCDigitalDataUrl; logo.alt = 'QC Digital'; }
   const cont = document.getElementById('selectorEmpresa');
   if(cont){ cont.innerHTML = ''; try { MARCA.crearSelector('selectorEmpresa'); } catch(e){} }
 }
