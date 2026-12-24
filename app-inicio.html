@@ -438,6 +438,8 @@
     <section>
       <p class="titulillo">Herramienta con base de datos</p>
       <div class="lista-herr">
+        <!-- Solo aparece en las cuentas habilitadas (tabla pf_accesos) -->
+        <a class="herr destacada" id="accesoPF" href="control-pf.html" style="display:none;"><span class="emo">&#9989;</span><span class="cuerpo"><span class="nom">Control de protocolos PF</span><span class="sub">Revisar el Excel de Dalux &middot; crear PF &middot; planos</span></span><span class="flecha">&rsaquo;</span></a>
         <a class="herr destacada" href="ciz-dt-conectado.html"><span class="emo">&#128506;</span><span class="cuerpo"><span class="nom">Caminatas &middot; Detalles de Terminaci&oacute;n</span><span class="sub">Abrir y cerrar DT &middot; base compartida &middot; funciona sin se&ntilde;al</span></span><span class="flecha">&rsaquo;</span></a>
       </div>
 
@@ -1544,6 +1546,13 @@ async function cargarBitacora(){
 }
 window.addEventListener('online', cargarBitacora);
 
+/* Muestra el acceso a control-pf.html solo a las cuentas habilitadas */
+async function mostrarAccesoPF(){
+  const k = 'pf_acceso_' + SB.ses.uid, ver = si => { document.getElementById('accesoPF').style.display = si ? '' : 'none'; };
+  ver(almacen.get(k) === '1');
+  try { const f = await SB.consultar('pf_accesos', 'select=user_id&limit=1'); almacen.set(k, f.length ? '1' : '0'); ver(f.length); } catch(e){}
+}
+
 function salir(){
   const p = cuantosPendientes();
   if(p && !confirm('Quedan ' + p + ' registro(s) sin subir. Se mantienen guardados en este dispositivo. ¿Salir igual?')) return;
@@ -1597,6 +1606,7 @@ if(/(^|[#&])type=recovery(&|$)/.test(location.hash) || /(^|[#&])error=/.test(loc
   refrescarColaReportesPendientes();
   await aplicarMarca();
   pintarListaLogReportes();
+  mostrarAccesoPF();
   cargarBitacora();
   await cargarTodo();
 })();

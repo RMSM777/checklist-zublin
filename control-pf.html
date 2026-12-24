@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Control de protocolos PF · QC Digital</title>
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0d1526">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1a19);--ink:light-dark(#14211f,#e8efec);--dim:light-dark(#55635f,#9fb2ad);--line:light-dark(#cfd8d4,#2b403d);--soft:light-dark(#eef3f0,#142725);--deep:light-dark(#0b4f4a,#07302d);--btn:light-dark(#0b4f4a,#14746b);--cu:light-dark(#b23c0e,#ff8f5e);--cubg:light-dark(#fde8dd,#43200f);--ver:light-dark(#7a5a00,#ecc75a);--verbg:light-dark(#fbf1cf,#352b0c);--ok:light-dark(#0b6b5f,#6fd0bf)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:700;line-height:1.08;margin:0;text-wrap:balance}
+h2{font-size:30px}h3{font-size:20px}p{margin:0;max-width:68ch}
+.in{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+header{background:var(--deep);color:#fff}
+nav{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;padding-block:10px}
+nav b{font:700 20px "Barlow Semi Condensed",sans-serif;margin-right:auto}
+nav a{color:#fff;text-decoration:none;min-height:44px;display:flex;align-items:center;border-bottom:3px solid transparent;opacity:.85}
+nav a[aria-current]{border-color:#ff9a6b;opacity:1;font-weight:600}
+#hero{padding-block:14px 26px}
+#hero h1{font-size:clamp(32px,5vw,50px)}
+#hero p{margin-top:6px;opacity:.92}
+#tira{display:block;width:100%;height:190px;margin-top:14px}
+#tira text{font:600 14px Barlow,sans-serif;fill:#fff}
+main>section{padding-block:28px 56px}
+label{font-weight:500}
+input,select,textarea{font:16px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 10px;min-height:44px;width:100%}
+textarea{min-height:110px;resize:vertical;line-height:1.5}
+button,.bt{font:600 16px Barlow,sans-serif;min-height:44px;padding:9px 16px;border-radius:4px;border:1px solid var(--deep);background:transparent;color:var(--ink);cursor:pointer;border-color:var(--dim)}
+button.p{background:var(--btn);color:#fff;border-color:var(--btn)}
+button:hover{border-color:var(--cu)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #ff8f5e;outline-offset:2px}
+.fila{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.fila>label{flex:1 1 200px}
+.pila{display:grid;gap:14px}.bien{font-size:15px;padding:4px 10px;min-height:34px;margin-left:6px;font-weight:400}.his{list-style:none;padding:0;margin:6px 0 0}.his li{padding:8px 0;border-top:1px solid var(--line)}.pasos{margin:4px 0 0;padding-left:1.3em}.ir{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}.ir a{padding:14px 16px;border:2px solid var(--line);border-radius:4px;color:var(--ink);text-decoration:none}.ir a:hover{border-color:var(--ink)}.ir b{display:block;font-size:19px}.ir span{color:var(--dim)}#ejs{display:grid;gap:8px;margin-top:8px;justify-items:start}#ejs button{text-align:left;font-weight:400;white-space:normal;height:auto}
+.nota{color:var(--dim);font-size:15px}
+#rev{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:36px;align-items:start}
+#res{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.g{border-top:3px solid var(--deep);margin-top:28px;padding-top:10px}
+.g:first-child{margin-top:0}
+.r{display:grid;grid-template-columns:minmax(0,1.15fr) repeat(3,minmax(0,1fr));gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:5px 0}
+.r.h{color:var(--dim);font-size:14px;font-weight:600}
+.r input,.r select{padding-inline:8px}
+.r .pide{font-size:14px;color:var(--dim);line-height:1.3}
+.mal{border-color:var(--cu)!important;background:var(--cubg)!important;box-shadow:inset 0 0 0 1px var(--cu)}
+.par{display:grid;grid-template-columns:64px 92px 96px minmax(0,1fr) 44px;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);align-items:center}
+.par button{padding:0}
+.par.pp{grid-template-columns:64px 92px 96px}
+#lista h3{margin:20px 0 4px}
+.it{padding:9px 12px;margin-top:6px;border-radius:4px;background:var(--soft);font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.it b{display:block}.it.obs{background:var(--cubg)}.it.obs b{color:var(--cu)}.it.ver{background:var(--verbg)}.it.ver b{color:var(--ver)}
+.it label{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600}.it input{width:22px;min-height:22px;height:22px;flex:none;accent-color:var(--deep)}
+.it.visto{background:none;border:1px solid var(--line)}
+details{margin-top:14px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}summary::before{content:"+";width:22px;font-size:20px}details[open]>summary::before{content:"−"}
+.okl{list-style:none;padding:0;margin:0;font-size:15px}.okl li{padding:5px 0;border-bottom:1px solid var(--line)}.okl b{color:var(--ok)}
+.scroll{overflow-x:auto}.nw{white-space:nowrap}.cu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.cu button{text-align:left;padding:14px 16px;border-width:2px;font-weight:400;line-height:1.3}.cu b{display:block;font:700 48px/1 "Barlow Semi Condensed",sans-serif}.cu strong{display:block;font-size:19px;font-weight:600}.cu span{color:var(--dim);font-size:15px}.cu .o b{color:var(--cu)}.cu .v b{color:var(--ver)}.cu .k b{color:var(--ok)}.cu [aria-pressed=true]{border-color:var(--ink);background:var(--soft)}
+#s-lote{font-size:18px}.sube{display:inline-flex;align-items:center;min-height:60px;padding:12px 26px;margin-bottom:10px;border-radius:4px;background:var(--btn);color:#fff;font-size:21px;font-weight:600;cursor:pointer;position:relative}.sube input{position:absolute;inset:0;opacity:0;height:100%;cursor:pointer}.sube:focus-within{outline:3px solid #ff8f5e;outline-offset:2px}
+.pf{display:grid;grid-template-columns:220px minmax(0,1fr) auto;gap:8px 24px;padding:16px 0;border-top:1px solid var(--line);align-items:start}.pf h3{font-size:26px}.pf ul{margin:4px 0 0;padding-left:20px}.pf li{margin-top:4px}.pf .tag{font-size:19px}.tag.i{color:var(--dim)}
+.sec{border-top:1px solid var(--line);padding-top:12px}
+table{border-collapse:collapse;width:100%}th{text-align:left;font-size:14px;color:var(--dim);border-bottom:3px solid var(--deep);padding:8px}td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}
+#plT td{padding:3px}#plT table{min-width:1980px}#plT td input,#plT td select{padding-inline:6px}
+.ac{display:flex;gap:6px}.tag{font-weight:600;white-space:nowrap}.tag.o{color:var(--cu)}.tag.v{color:var(--ver)}.tag.k{color:var(--ok)}
+#aviso{position:fixed;inset:auto 16px 16px;margin:auto;max-width:560px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:4px;z-index:9}
+#aviso:empty{display:none}
+.caja{background:var(--soft);padding:18px;border-radius:4px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 Barlow,sans-serif;margin:0}
+[hidden]{display:none!important}
+@media(max-width:900px){#rev{grid-template-columns:minmax(0,1fr)}#res{position:static;max-height:none;order:-1}}
+@media(max-width:600px){.cu{grid-template-columns:repeat(2,minmax(0,1fr))}.pf{grid-template-columns:minmax(0,1fr) auto}.pf>:nth-child(2){grid-column:1/-1;grid-row:2}nav b{flex:1 0 100%}.r{grid-template-columns:repeat(3,minmax(0,1fr));padding:9px 0}.r>:first-child{grid-column:1/-1}.r.h>:first-child{display:none}.r .pide:empty{display:none}
+.par{grid-template-columns:58px 1fr 1fr 44px}.par:not(.pp)>:nth-child(4){grid-column:1/-1;grid-row:2}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:7.5em minmax(0,1fr);border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--dim)}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+/* Identidad de QC Digital sobre la página de PF */
+:root{--deep:#0d1526;--btn:light-dark(#0d1526,#f5851f);--line:light-dark(#d9dce1,#2b3750);--bg:light-dark(#fff,#0a0f1c);--soft:light-dark(#f2f3f5,#141d33);--ink:light-dark(#1b1d21,#e7ecf5);--dim:light-dark(#5b616b,#a8b2c7)}
+button.p,.sube{color:light-dark(#fff,#0d1526)}
+nav a[aria-current]{border-color:#f5851f}
+.g,th{border-color:#f5851f}
+#suite{background:#0a0f1c;color:#c4cbdb;font-size:14px}
+#suite .in{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px;min-height:44px}
+#suite a,#suite button{color:#f5f7fa;background:none;border:0;padding:0;font:600 14px Barlow,sans-serif;min-height:44px;display:flex;align-items:center;text-decoration:none}
+#suite a:hover,#suite button:hover{text-decoration:underline}
+#suite b{color:#f5851f}
+#cta{margin-right:auto}
+#cta.mal{color:#ffb066;font-weight:600}
+@media(max-width:600px){#cta{order:9;flex:1 0 100%;padding-bottom:8px}#tema{margin-left:auto!important}}
+</style>
+<script src="control-pf/puente.js?v=00db0721"></script>
+</head>
+<body>
+<div id="suite"><div class="in"><a href="app-inicio.html">‹ Inicio</a><span>QC <b>DIGITAL</b></span><span id="cta" role="status">Conectando…</span><button id="tema" type="button">Modo oscuro</button></div></div>
+<header><div class="in">
+<nav><b>Control de protocolos PF</b><a href="#lote">Revisar</a><a href="#revisar">Un PF</a><a href="#crear">Crear PF</a><a href="#planos">Planos</a><a href="#planillas">Planillas</a><a href="#guardados">Guardados</a></nav>
+<div id="hero"><h1 id="vh">Cargando protocolos…</h1><p id="vp">Un momento.</p><svg id="tira" role="img" aria-label="Tramo del protocolo y sus paradas"></svg></div>
+</div></header>
+<main class="in">
+
+<section id="s-revisar">
+  <div class="pila" style="margin-bottom:26px">
+    <div class="fila">
+      <label>PF en revisión<select id="selCur"></select></label>
+      <label>PF anterior de la labor<select id="selPrev"></select></label>
+      <label>PF siguiente, si ya existe<select id="selNext"></select></label>
+    </div>
+    <div class="fila"><button class="p" id="bGuardar">Guardar</button><button id="bFicha">Copiar ficha</button><button id="bChrome">Copiar pedido para llenarlo en Dalux</button><button id="bSig">Crear el siguiente</button></div>
+    <details id="dEntrada"><summary>Traer un PF desde Dalux</summary>
+      <div class="pila caja">
+        <p>Pide a Claude en Chrome que lea el PF y su anterior, y pega aquí su respuesta.</p>
+        <div class="fila"><label>N° de PF que quieres traer<input id="tNum" inputmode="numeric" placeholder="957"></label><button id="bLeer">Copiar pedido de lectura</button></div>
+        <label>Texto del PF<textarea id="tPega"></textarea></label>
+        <label hidden>Capturas de Dalux<input type="file" id="tFotos" accept="image/png,image/jpeg,image/webp" multiple></label>
+        <div class="fila"><button class="p" id="bCargar">Cargar en la planilla</button><span class="nota" id="tEstado" role="status"></span></div>
+      </div>
+    </details>
+  </div>
+  <div id="rev"><div id="hoja"></div>
+    <aside id="res"><h2>Resultado</h2><div id="lista"></div>
+      <details id="dSeg"><summary>Segunda lectura (etapa 8)</summary><div class="pila"><p class="nota">Vuelve a escribir cada número mirando Dalux, sin mirar la planilla. La página avisa si algo no coincide.</p><div id="seg" class="pila"></div><button class="p" id="bSeg">Comparar</button><p id="segR" role="status"></p></div></details>
+    </aside></div>
+</section>
+
+<section id="s-lote" hidden><div class="pila">
+  <div class="caja" id="loZ"><label class="sube" for="loX">Elegir el Excel de Dalux<input type="file" id="loX" accept=".xlsx,.xlsm,.csv,.txt"></label>
+    <ol class="pasos"><li>En Dalux, abre la lista de formularios y descárgala en Excel.</li><li>Aprieta «Elegir el Excel de Dalux» y busca ese archivo.</li><li>Mira abajo qué hay que corregir. Cada PF dice qué tiene y cómo se arregla.</li></ol><p id="loE" role="status"></p></div>
+  <div class="ir"><a href="#crear"><b>Crear un PF</b><span>Lo pides con tus palabras</span></a><a href="#planos"><b>Llegó un plano nuevo</b><span>Anotas la versión y su fecha</span></a></div>
+  <div id="loM"></div>
+  <div id="loR" class="pila"></div>
+  <div class="fila"><button id="loC" hidden>Copiar resultado para Excel</button></div>
+  <details id="loQ" hidden><summary>Buscar un rango o una labor</summary><div class="fila caja"><label>Desde el PF<input id="loA" inputmode="numeric" autocomplete="off"></label><label>Hasta el PF<input id="loB" inputmode="numeric" autocomplete="off"></label><label>Labor<input id="loLab" autocomplete="off" placeholder="C-00-XX-N00"></label></div></details>
+  <details><summary>Pegar filas en vez de elegir un archivo</summary><div class="pila caja"><label>Filas copiadas, con sus títulos<textarea id="loT"></textarea></label><div class="fila"><button id="loL">Revisar</button></div></div></details>
+</div></section>
+
+<section id="s-crear" hidden><div class="pila">
+  <h2>¿Qué PF necesitas?</h2>
+  <label>Escríbelo con tus palabras<textarea id="pedido"></textarea></label>
+  <div class="ejs"><p>¿No sabes cómo pedirlo? Toca un ejemplo y cambia los datos por los tuyos:</p><div id="ejs"></div></div>
+  <div class="fila"><button class="p" id="bPedir">Preparar PF</button><span class="nota" id="pEstado" role="status"></span></div>
+  <div id="pRes" class="caja pila" hidden></div>
+  <p class="nota">Puedes indicar: PF anterior o labor, fecha, turno, paradas, última parada del PF anterior y su PK, PK del levantamiento, m² de malla, N° de guía, m³, y si es término de labor. Para un PF que va entre dos ya hechos: “entre el PF 915 y el PF 900”. Nada se envía a Dalux desde aquí.</p>
+</div></section>
+
+<section id="s-guardados" hidden><div class="pila">
+  <h2>Protocolos guardados</h2>
+  <div class="fila"><label>Buscar por PF o labor<input id="busca" type="search"></label><button id="bTabla">Copiar tabla para Excel</button><button id="bNuevo">PF en blanco</button></div>
+  <div id="gl"></div>
+</div></section>
+
+<section id="s-planillas" hidden><div class="pila">
+  <div class="pila"><h2>1. Elige la planilla</h2>
+    <label>Archivo Excel de monografías, desde tu carpeta de OneDrive<input type="file" id="plaF" accept=".xlsx,.xlsm"></label>
+    <p id="plaE" role="status" class="nota">Se lee aquí mismo. No se modifica el archivo.</p></div>
+  <div id="plaD" class="pila" hidden>
+    <h2>2. Trae lo que falta desde Dalux</h2>
+    <p>Elige una labor y copia el pedido: incluye los PF con datos vacíos y los que vinieron después del último anotado. Pégalo en Claude en Chrome y trae la respuesta aquí. Si el PF ya está guardado en esta página, sáltate este paso.</p>
+    <div class="fila"><label>Labor<select id="plaH"></select></label><button id="plaP">Copiar pedido de lectura</button></div>
+    <label>Respuesta de Claude en Chrome<textarea id="plaX"></textarea></label>
+    <div class="fila"><button class="p" id="plaC">Guardar estos PF</button><span class="nota" id="plaT" role="status"></span></div>
+    <h2 style="margin-top:20px">3. Pega en la planilla compartida</h2>
+    <p>Abre la planilla en Excel, copia las filas y pégalas en la celda indicada. Así no pisas lo que otra persona esté ingresando. Las celdas que ya tienen un dato nunca se cambian: si no coinciden, se avisa.</p>
+    <div id="plaL"></div><p class="nota" id="plaO"></p>
+    <details><summary>Descargar una copia ya llenada</summary><div class="pila caja"><p>Sirve para revisar o respaldar. No la uses para reemplazar la planilla del OneDrive: borrarías lo que otros ingresaron mientras tanto.</p><div class="fila"><button id="plaB">Descargar copia</button><span class="nota" id="plaBE" role="status"></span></div></div></details>
+    <h2 style="margin-top:20px" id="plaN"></h2>
+    <p>Son avisos para comprobar contra Dalux y los planos. La página no corrige nada de esto.</p>
+    <div id="plaR"></div><div class="fila"><button id="plaRC">Copiar lista para Excel</button></div>
+  </div>
+</div></section>
+
+<section id="s-planos" hidden><div class="pila">
+  <h2>Llegó una versión nueva de un plano</h2>
+  <p>Anótala aquí. Los PF desde esa fecha se revisan con la versión nueva y los anteriores siguen con la que tenían.</p>
+  <div class="caja pila">
+    <label>1. ¿Qué plano cambió?<select id="nvP"></select></label>
+    <div class="fila"><label>2. Número de la versión nueva<input id="nvN" inputmode="numeric" autocomplete="off"></label><label>3. Fecha impresa en el timbre del plano<input id="nvF" placeholder="dd-mm-aaaa" autocomplete="off"></label></div>
+    <label>4. ¿Cambia la fortificación?<select id="nvC"><option value="">Elige</option><option value="no">No, se mantiene igual</option><option value="si">Sí, cambian pernos, largo, malla o shotcrete</option></select></label>
+    <div id="nvS" class="pila"></div>
+    <div class="fila"><button class="p" id="nvB">Guardar versión</button></div>
+    <p id="nvE" role="status"></p></div>
+  <details><summary>Ver y corregir la tabla completa</summary><div class="pila">
+  <p id="plInfo"></p>
+  <p class="nota">En Labor, * reemplaza cualquier texto y ! excluye. Una fila “por verificar” avisa, pero no marca error. Las celdas vacías son datos que los documentos no traen.</p>
+  <label>Ver<select id="plVer"></select></label>
+  <div class="fila"><label>Fecha en que verificaste la tabla en Box<input id="plFecha" placeholder="dd-mm-aaaa"></label><button class="p" id="bPl">Guardar tabla</button><button id="bPlN">Agregar fila</button></div>
+  <div class="scroll" id="plT"></div></div></details>
+</div></section>
+</main>
+<div id="aviso" role="status"></div>
+<script src="control-pf/nucleo.js?v=00db0721"></script>
+<script src="control-pf/tabla.js?v=00db0721"></script>
+<script src="control-pf/planilla.js?v=00db0721"></script>
+<script src="control-pf/lote.js?v=00db0721"></script>
+<script src="control-pf/app.js?v=00db0721"></script>
+</body>
+</html>
