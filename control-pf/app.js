@@ -156,7 +156,7 @@ function conHistoria(p) {
 // ejemplos con PF reales ya cargados
 function ejemplos() {
   const L = lista.filter(p => !p.parcial && !vacio(p.pkFin) && p.labor && mm(p.pkIni) !== mm(p.pkFin)).sort((x, y) => +nPF(y.pf) - +nPF(x.pf)), a = L[0], b = L.find(p => p !== a && p.labor !== a?.labor) || a;
-  const E = a ? [`Crea el PF siguiente al PF ${nPF(a.pf)}, hoy noche, 3 paradas, 45 m² de malla${a.paradas?.length ? '' : ', última parada 45 en 18,6'}`, `Crea el PF siguiente de la labor ${b.labor}, hoy día, 2 paradas, última parada 45 en 18,6`, `Crea el término de labor después del PF ${nPF(b.pf)}, hoy noche`] : ['Crea el PF siguiente al PF 1000, hoy noche, 3 paradas, 45 m² de malla'];
+  const up = p => `última parada 45 en ${fmt(mm(p.pkFin) - 600, 1)}`, E = a ? [`Crea el PF siguiente al PF ${nPF(a.pf)}, hoy noche, 3 paradas, 45 m² de malla${a.paradas?.length ? '' : ', ' + up(a)}`, `Crea el PF siguiente de la labor ${b.labor}, hoy día, 2 paradas, ${up(b)}`, `Crea el término de labor después del PF ${nPF(b.pf)}, hoy noche`] : ['Crea el PF siguiente al PF 1000, hoy noche, 3 paradas, 45 m² de malla'];
   $('ejs').innerHTML = E.map(t => `<button type="button">${esc(t)}</button>`).join('');
 }
 $('ejs').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('pedido').value = b.textContent; $('pEstado').textContent = 'Cambia los datos y aprieta Preparar PF.'; $('pedido').focus(); };
@@ -177,11 +177,29 @@ $('bPedir').onclick = async () => {
   if (o.sobra.length) c.avisos.unshift(`No usé estos números de tu pedido: ${o.sobra.join(', ')}.`);
   const q = c.pf, r = revisar(q, p, n, tabla), dato = (l, v) => `<tr><td data-l="Dato">${l}</td><td data-l="Valor"><b>${esc(v || 'vacío')}</b></td></tr>`;
   const malos = r.R.filter(x => x.s === 'obs' && !x.vac).length;
-  $('pRes').innerHTML = `<h3>PF siguiente al PF-${esc(nPF(p.pf))}, ${esc(q.labor)}</h3><table><tbody>${dato('Fecha y turno', [q.fecha, q.turno].filter(Boolean).join(', '))}${dato('PK inicial', q.pkIni)}${dato('PK final', q.pkFin)}${dato('Sección', q.sec)}${dato('Plano', q.plano)}${dato('Paradas', q.paradas.some(x => x.pk) ? q.paradas.map(x => `${x.n} en ${x.pk}`).join('; ') : q.paradas.length ? `${q.paradas.length}, falta su número y PK` : '')}${dato('TOTAL helicoidales', q.p_tot)}${q.p_fib === 'SI' ? dato('Pernos de fibra', q.p_ft) : ''}${dato('Malla', q.m_ap === 'SI' ? `${q.m_m2 || 'faltan los'} m²` : 'No')}${dato('Shotcrete sobre malla', q.s_ap === 'SI' ? `guía ${q.s_guia || 'vacía'}, ${q.s_rec || '?'} m³, ${q.s_esp || '?'} mm` : 'No')}</tbody></table>${c.avisos.length ? `<div>${c.avisos.map(a => `<div class="it ver">${esc(a)}</div>`).join('')}</div>` : ''}<p>${malos ? `La revisión encuentra ${malos} por corregir.` : 'La revisión no encuentra errores de cálculo.'}${r.obs > malos ? ` Quedan ${r.obs - malos} datos por completar.` : ''}</p><div class="fila"><button class="p" id="bAbrir">Ver el PF completo</button></div>`;
-  $('pRes').hidden = false;
+  $('pRes').innerHTML = `<h3>PF siguiente al PF-${esc(nPF(p.pf))}, ${esc(q.labor)}</h3><table><tbody>${dato('Fecha y turno', [q.fecha, q.turno].filter(Boolean).join(', '))}${dato('PK inicial', q.pkIni)}${dato('PK final', q.pkFin)}${dato('Sección', q.sec)}${dato('Plano', q.plano)}${dato('Paradas', q.paradas.some(x => x.pk) ? q.paradas.map(x => `${x.n} en ${x.pk}`).join('; ') : q.paradas.length ? `${q.paradas.length}, falta su número y PK` : '')}${dato('TOTAL helicoidales', q.p_tot)}${q.p_fib === 'SI' ? dato('Pernos de fibra', q.p_ft) : ''}${dato('Malla', q.m_ap === 'SI' ? `${q.m_m2 || 'faltan los'} m²` : 'No')}${dato('Shotcrete sobre malla', q.s_ap === 'SI' ? `guía ${q.s_guia || 'vacía'}, ${q.s_rec || '?'} m³, ${q.s_esp || '?'} mm` : 'No')}</tbody></table>${c.avisos.length ? `<div>${c.avisos.map(a => `<div class="it ver">${esc(a)}</div>`).join('')}</div>` : ''}<p>${malos ? `La revisión encuentra ${malos} por corregir.` : 'La revisión no encuentra errores de cálculo.'}${r.obs > malos ? ` Quedan ${r.obs - malos} datos por completar.` : ''}</p><div class="fila"><button class="p" id="bPasar">Pasarlo a Dalux</button><button id="bAbrir">Ver o corregir el PF completo</button></div>`;
+  $('pRes').hidden = false; $('pRes').scrollIntoView({ block: 'nearest' });
 };
-$('pRes').addEventListener('click', e => { if (e.target.id === 'bAbrir' && hecho) { pon(clon(hecho.pf), hecho.prev, hecho.next); location.hash = 'revisar'; scrollTo(0, 0); } });
-$('bSig').onclick = () => { if (!nPF(cur.pf)) return avisa('Este PF todavía no tiene número. Anótalo y guárdalo primero.'); $('pedido').value = `Crea el PF siguiente al PF ${nPF(cur.pf)}, `; location.hash = 'crear'; $('pedido').focus(); };
+$('pRes').addEventListener('click', e => { if (e.target.id === 'bPasar' && hecho) return pasarPF(hecho.pf, hecho.prev, hecho.next); if (e.target.id === 'bAbrir' && hecho) { pon(clon(hecho.pf), hecho.prev, hecho.next); location.hash = 'revisar'; scrollTo(0, 0); } });
+$('bSig').onclick = () => { if (!nPF(cur.pf)) return avisa('Este PF todavía no tiene número. Anótalo y guárdalo primero.'); $('cL').value = nPF(cur.pf); location.hash = 'crear'; sigueA(); $('cF').focus(); };
+$('bPasa').onclick = () => { if (vacio(cur.labor)) return avisa('Falta la labor.'); pasarPF(cur, prev, next); };
+// formulario de Crear: arma el mismo pedido que se puede escribir con palabras
+const anterior = () => { const t = $('cL').value.trim(), n = /^(?:PF\s*-?\s*)?(\d+)$/i.exec(t); return n ? lista.find(p => nPF(p.pf) === n[1]) : t ? lista.filter(p => nLab(p.labor) === nLab(t) && !p.parcial).sort((x, y) => +nPF(y.pf) - +nPF(x.pf))[0] : null; };
+function sigueA() {
+  const t = $('cL').value.trim(), p = anterior(), con = p?.paradas?.some(x => +x.n > 0 && mm(x.pk) > 0), num = /^(PF\s*-?\s*)?\d+$/i.test(t);
+  $('cI').textContent = !t ? '' : p ? `Sigue al PF-${nPF(p.pf)}, ${p.labor}${p.pkFin || p.pkIni ? `, de ${p.pkIni || 'vacío'} a ${p.pkFin || 'vacío'}` : ''}.${con ? ` Su última parada ya está aquí: ${p.paradas.map(x => +x.n).sort((a, b) => b - a)[0]}.` : ''}` : !listo ? 'Cargando tus PF…' : num ? 'Ese PF no está aquí. Carga primero el Excel de Dalux en Revisar.' : 'No hay ningún PF de esa labor. Si escribiste bien el nombre, es el primero.';
+  $('cPrim').hidden = !(t && !p && !num && listo); $('cUl').hidden = !!con; $('bArma').hidden = !$('cPrim').hidden;
+}
+$('cL').oninput = sigueA;
+$('cPrim').onclick = () => pon(nuevo({ labor: $('cL').value.trim().toUpperCase(), fecha: isoF($('cF').value), turno: $('cT').value, m_ap: $('cM').value ? 'SI' : '', m_m2: $('cM').value }), null) || (location.hash = 'revisar');
+const isoF = v => v ? v.split('-').reverse().join('-') : '';
+$('bArma').onclick = () => {
+  const p = anterior(), v = id => $(id).value.trim(), est = m => $('pEstado').textContent = m; if (!p) return est('Escribe la labor o el número del PF anterior.');
+  for (const [id, l] of [['cN', 'Paradas'], ['cU', 'Última parada'], ['cUP', 'PK de la última parada'], ['cM', 'm² de malla'], ['cV', 'PK del levantamiento']]) { const x = mm(v(id)); if (Number.isNaN(x) || (['cN', 'cU'].includes(id) && x % 1000)) return est(`${l}: "${v(id)}" no es un número válido.`); }
+  if (!$('cUl').hidden && !v('cU') !== !v('cUP')) return est('Anota el número y el PK de la última parada, los dos.');
+  $('pedido').value = [`Crea el ${$('cE').checked ? 'término de labor después del' : 'PF siguiente al'} PF ${nPF(p.pf)}`, isoF(v('cF')), v('cT'), v('cN') && v('cN') + ' paradas', !$('cUl').hidden && v('cU') && `última parada ${v('cU')} en ${v('cUP')}`, v('cV') && 'levantamiento ' + v('cV'), v('cM') && v('cM') + ' m² de malla'].filter(Boolean).join(', ');
+  return $('bPedir').onclick();
+};
 
 // ---------- guardar ----------
 async function guarda(p) { const d = clon(p); d.pf = nPF(d.pf); if (p === cur) delete d.parcial; delete d.hist; const id = idDe(d); if (db) { const s = await db.doc('pfs/' + id).get(); await db.doc('pfs/' + id).set({ ...d, guardado: Date.now(), creado: s.exists ? s.data().creado || Date.now() : Date.now() }); } lista = [...lista.filter(x => idDe(x) !== id), d]; if (!db) LS.set('lista', lista); }
@@ -215,7 +233,9 @@ function planos() {
   $('plInfo').textContent = `Tabla verificada el ${tFecha}${d != null ? `, hace ${d} ${d === 1 ? 'día' : 'días'}` : ''}. ${tabla.filter(r => r.conf === 'r').length} de ${tabla.length} filas siguen por verificar. Confirma la versión vigente en Box.`;
   $('plFecha').value = tFecha;
   const bs = [...new Set(tabla.filter(r => r.plano).map(r => planoBase(r.plano)))], op = v => bs.map(b => { const r = tabla.find(r => r.plano && planoBase(r.plano) === b); return `<option value="${esc(b)}"${b === v ? ' selected' : ''}>${esc(r.area + ', ' + b)}</option>`; }).join('');
-  $('plVer').innerHTML = '<option value="">Todos los planos</option>' + op(filtro); $('nvP').innerHTML = '<option value="">Elige el plano</option>' + op($('nvP').value);
+  $('plVer').innerHTML = '<option value="">Todos los planos</option>' + op(filtro); $('nvP').innerHTML = '<option value="">Elige el plano</option>' + op($('nvP').value); const vP = $('nlP').value; $('nlP').innerHTML = '<option value="">Elige el plano</option>' + op(vP) + `<option value="+"${vP === '+' ? ' selected' : ''}>El plano tampoco está en la lista</option>`; nlPinta(1);
+  const sinP = [...new Set(lista.filter(p => !cerrado(p) && !p.parcial && p.labor && !tabla.some(r => calza(r.labor, p.labor))).map(p => nLab(p.labor)))];
+  $('nlF').innerHTML = sinP.length ? `<p>${sinP.length === 1 ? 'Esta labor tiene' : 'Estas labores tienen'} PF en curso y no ${sinP.length === 1 ? 'está' : 'están'} en ningún plano. Toca para agregar:</p>${sinP.map(x => `<button type="button">${esc(x)}</button>`).join('')}` : '';
   $('plT').innerHTML = `<table><thead><tr>${COL.map(c => `<th style="min-width:${c[2]}px">${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>${tabla.map((r, i) => filtro && planoBase(r.plano) !== filtro ? '' : `<tr>${COL.map(([k, l, , o]) => `<td>${o ? `<select data-t="${i}" data-k="${k}" aria-label="${l}">${Object.entries(o).map(([v, t]) => `<option value="${v}"${v === r[k] ? ' selected' : ''}>${t}</option>`).join('')}</select>` : `<input data-t="${i}" data-k="${k}" aria-label="${l}" value="${esc(r[k])}">`}</td>`).join('')}<td><button data-q="${i}">Quitar</button></td></tr>`).join('')}</tbody></table>`;
 }
 const cambia = e => { const d = e.target.dataset; if (d.t) { const f = tabla[d.t], v = e.target.value; f[d.k] = v; if ((d.k === 'rige' || d.k === 'visto') && f.plano) tabla.forEach((r, i) => { if (r !== f && norm(r.plano) === norm(f.plano)) { r[d.k] = v; const c = document.querySelector(`#plT [data-t="${i}"][data-k="${d.k}"]`); if (c) c.value = v; } }); plTocada = true; LS.set('tablaBorrador', { filas: tabla, fecha: $('plFecha').value }); } };
@@ -244,7 +264,39 @@ $('nvB').onclick = async () => {
   if (!await guardaTabla()) { tabla = T; return est('No se pudo guardar. Intenta otra vez.'); }
   const toca = lista.filter(p => !p.parcial && fechaRige(p) >= fecha(f0) && candidatas(p, tabla).some(r => nuevas.includes(r))).length;
   $('nvN').value = $('nvF').value = $('nvC').value = $('nvP').value = ''; nvPinta(); filtro = b; planos();
-  est(`Guardada. La versión ${n} rige desde el ${f0}. ${toca ? `Ya se usa en ${toca} PF cargados.` : 'Ningún PF cargado tiene fecha desde ese día.'}`);
+  est(`Guardada. La versión ${n} rige desde el ${f0}. ${toca ? `Ya se usa en ${toca} PF cargados.` : 'Ningún PF cargado tiene fecha desde ese día.'} Si trae una labor nueva, agrégala más abajo.`); $('nlP').value = b; nlPinta(1);
+};
+// labor que aparece en una revisión y antes no existía
+const nlFilas = () => { const s = $('nlP').value; return s && s !== '+' ? vigentes(tabla.filter(r => r.plano && planoBase(r.plano) === s), null) : []; };
+const TI = { '*': 'avance y término', A: 'avance', T: 'término de labor' }, MA = { G: 'malla gradiente a gradiente', P: 'malla hasta piso', A: 'malla con acodamiento' };
+const nlDice = r => [r.n && `${r.n} pernos por parada`, r.l1 && `largo ${r.l1}${r.l2 ? ' y ' + r.l2 : ''} m`, MA[r.malla], r.esp && `${r.esp} mm de shotcrete`].filter(Boolean).join(', ') || 'sin pernos ni malla registrados';
+function nlPinta(todo) {
+  const F = nlFilas().filter(r => r.sec), nuevoP = $('nlP').value === '+'; $('nlO').hidden = !nuevoP;
+  if (todo) $('nlS').innerHTML = '<option value="">Elige</option>' + F.map(r => `<option value="${tabla.indexOf(r)}">${esc(`Sección ${r.sec}, ${TI[r.tipo] || TI['*']}, igual que ${r.labor}`)}</option>`).join('') + '<option value="+">Otra sección</option>';
+  if (nuevoP) $('nlS').value = '+';
+  const s = $('nlS').value; $('nlD').hidden = s !== '+'; $('nlR').textContent = s && s !== '+' ? `Queda con ${nlDice(tabla[s])}.` : '';
+  const L = $('nlL').value.trim(), ya = L ? vigentes(tabla, null).filter(r => r.sec && calza(r.labor, L)) : [];
+  $('nlI').textContent = ya.length ? `Esa labor ya está incluida: ${ya.map(r => `sección ${r.sec}, ${TI[r.tipo] || TI['*']}`).filter((x, i, a) => a.indexOf(x) === i).join('; ')}. Agrégala solo si le toca otra sección.` : L ? 'Esa labor todavía no está en ningún plano.' : '';
+}
+$('nlP').onchange = () => nlPinta(1); $('nlS').onchange = () => nlPinta(); $('nlL').oninput = () => nlPinta();
+$('nlF').onclick = e => { const b = e.target.closest('button'); if (b) { $('nlL').value = b.textContent; nlPinta(); $('nlP').focus(); } };
+$('nlB').onclick = async () => {
+  const est = m => $('nlE').textContent = m, v = id => $(id).value.trim(), L = v('nlL').toUpperCase().replace(/\s+/g, ' '), s = $('nlS').value; est('');
+  if (!listo) return est('Todavía se están cargando los datos. Intenta en unos segundos.');
+  if (!$('nlP').value) return est('Falta elegir el plano.'); if (!L) return est('Falta el nombre de la labor.'); if (/[*!,]/.test(L)) return est('Escribe una sola labor, sin asteriscos ni comas.'); if (!s) return est('Falta elegir la sección.');
+  const hoy = new Date(), d0 = [hoy.getDate(), hoy.getMonth() + 1].map(x => String(x).padStart(2, '0')).join('-') + '-' + hoy.getFullYear(), nota = 'Labor agregada el ' + d0; let q;
+  if (s !== '+') { const r = tabla[s]; q = { ...clon(r), labor: L, desde: '', hasta: '', nota: `${nota}, igual que ${r.labor}.` }; }
+  else {
+    const sec = v('nl_sec').toUpperCase(); if (!sec) return est('Falta la letra de la sección.');
+    let b = nlFilas()[0]; if ($('nlP').value === '+') { const co = v('nlC').replace(/\s+/g, ''), ve = v('nlV').replace(/^_/, ''), fe = v('nlT').replace(/[/.]/g, '-'); if (!co) return est('Falta el código del plano.'); if (!/^\d+$/.test(ve)) return est('Falta el número de la versión del plano.'); if (!fecha(fe)) return est('Escribe la fecha del timbre así: 23-12-2026.'); b = { area: v('nlA'), plano: co.replace(/_\d+$/, '') + '_' + ve, rige: fe, visto: '' }; if (tabla.some(r => r.plano && planoBase(r.plano) === planoBase(b.plano))) return est('Ese plano ya está en la lista. Elígelo en el paso 1.'); }
+    q = { area: b.area, plano: b.plano, labor: L, sec, tipo: $('nl_tipo').value, n: '', l1: '', l2: '', malla: '', esp: '', conf: 'v', nota: nota + '.', desde: '', hasta: '', rige: b.rige, visto: b.visto, fibra: false };
+    for (const [k, l, o] of NV) { const x = v('nl_' + k); if (!o && Number.isNaN(mm(x))) return est(`${l}: "${x}" no es un número.`); q[k] = x; }
+  }
+  if (tabla.some(r => r.plano === q.plano && nSec(r.sec) === nSec(q.sec) && r.tipo === q.tipo && calza(r.labor, L))) return est(`${L} ya está en esa sección. No hace falta agregarla.`);
+  const T = clon(tabla), i = tabla.findIndex(r => r.plano === q.plano); tabla.splice(i < 0 ? 0 : i, 0, q); $('plFecha').value = tFecha;
+  if (!await guardaTabla()) { tabla = T; return est('No se pudo guardar. Intenta otra vez.'); }
+  const n = lista.filter(p => !cerrado(p) && !p.parcial && nLab(p.labor) === nLab(L)).length, b = planoBase(q.plano); planos(); $('nlP').value = b; nlPinta(1); $('nlL').value = L;
+  est(`Guardada. ${L} usa la sección ${q.sec}${q.tipo === '*' ? '' : `, ${TI[q.tipo]}`}: ${nlDice(q)}.${n ? ` Ya se usa en ${n} PF en curso.` : ''}${q.tipo === 'A' ? ' Si en término de labor cambia, agrégala otra vez con esa sección.' : ''}`);
 };
 $('plT').addEventListener('input', cambia);
 $('plT').addEventListener('click', e => { const q = e.target.dataset.q; if (q) { tabla.splice(+q, 1); plTocada = true; planos(); avisa('Fila quitada. Guarda la tabla para que quede.'); } });
@@ -278,19 +330,21 @@ async function guardaLote(J, avance = () => {}) {
 }
 const ajuste = { async lee(k) { try { if (db) { const s = await db.doc('config/' + k).get(); return s.exists ? s.data() : null; } } catch {} return LS.get(k); }, async pon(k, v) { LS.set(k, v); try { if (db) await db.doc('config/' + k).set(v); } catch {} } };
 const abrirPF = id => { const p = porId(id); if (!p) return; pon(clon(p)); tocado = false; location.hash = 'revisar'; scrollTo(0, 0); };
-window.PF = { lista: () => lista.filter(p => !p.hist), todos: () => lista, guardaLote, listo: () => listo, tabla: () => tabla, tFecha: () => tFecha, guarda, copia, formato, guardaVarios, ajuste, abrirPF, idDe };
+window.PF = { lista: () => lista.filter(p => !p.hist), todos: () => lista, guardaLote, listo: () => listo, tabla: () => tabla, tFecha: () => tFecha, guarda, copia, formato, guardaVarios, ajuste, abrirPF, idDe, aviso: avisa, edita: (p, a, n) => { pon(clon(p), a ? clon(a) : null, n); location.hash = 'revisar'; scrollTo(0, 0); } };
 
 // ---------- vistas y arranque ----------
-const TIT = { lote: ['Revisa tus protocolos', ''], crear: ['Pide el PF que necesitas', 'Los PK, las paradas y los totales se calculan desde el PF anterior.'], guardados: ['Tus protocolos', 'Cada uno se compara con el anterior de su labor.'], planillas: ['Pasa tus PF al Excel', 'Compara la planilla de control con los PF guardados y entrega las filas listas para pegar.'], planos: ['Tabla de planos', 'De aquí salen la sección, los pernos y la malla que exige la revisión.'] };
+const TIT = { lote: ['Revisa tus protocolos', ''], crear: ['Prepara el PF siguiente', 'La página calcula los datos. Tú creas el PF en Dalux y los copias.'], guardados: ['Tus protocolos', 'Cada uno se compara con el anterior de su labor.'], planillas: ['Pasa tus PF al Excel', 'Pasa a la planilla lo que falta y muestra qué revisar en ella.'], pasar: ['Pásalo a Dalux', ''], ayuda: ['Cómo se usa', 'Una explicación corta por cada pestaña. Las imágenes usan datos inventados.'], planos: ['Tabla de planos', 'De aquí salen la sección, los pernos y la malla que exige la revisión.'] };
 function vista() {
-  const v = ['crear', 'guardados', 'planillas', 'planos'].find(x => '#' + x === location.hash) || (location.hash === '#revisar' ? 'revisar' : 'lote');
-  if (v === 'crear') ejemplos();
-  for (const x of ['revisar', 'lote', 'crear', 'guardados', 'planillas', 'planos']) $('s-' + x).hidden = x !== v;
-  document.querySelectorAll('nav a').forEach(a => a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  const ay = location.hash.startsWith('#ayuda'), v = ay ? 'ayuda' : ['crear', 'pasar', 'guardados', 'planillas', 'planos'].find(x => '#' + x === location.hash) || (location.hash === '#revisar' ? 'revisar' : 'lote');
+  if (v === 'crear') { ejemplos(); $('cLs').innerHTML = [...new Set(lista.filter(p => p.labor && !p.parcial).map(p => nLab(p.labor)))].sort().map(x => `<option value="${esc(x)}">`).join(''); if (!$('cF').value) $('cF').value = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10); sigueA(); $('cPend').hidden = true; if (listo) pasarPend().then(t => { $('cPend').hidden = !t; $('cPendT').textContent = t; }); }
+  for (const x of ['revisar', 'lote', 'crear', 'pasar', 'guardados', 'planillas', 'planos', 'ayuda']) $('s-' + x).hidden = x !== v;
+  document.querySelectorAll('nav a').forEach(a => a.hash === '#' + (v === 'pasar' ? 'crear' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   evalua(); if (TIT[v]) { [$('vh').textContent, $('vp').textContent] = TIT[v]; $('tira').style.display = 'none'; }
-  if (v === 'lote') window.pintaLote(); if (v === 'guardados') guardados(); if (v === 'planillas') window.pintaPlanilla(); if (v === 'planos') planos();
+  if (v === 'lote') window.pintaLote(); if (v === 'guardados') guardados(); if (v === 'planillas') window.pintaPlanilla(); if (v === 'planos') planos(); if (v === 'pasar') pintaPasar();
+  $('vAy').hidden = ay; $('vAy').hash = 'ayuda-' + (v === 'pasar' ? 'crear' : v);
+  if (ay && location.hash !== '#ayuda') $(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
 }
-addEventListener('hashchange', () => { vista(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { if (!/^#ayuda-/.test(location.hash)) scrollTo(0, 0); vista(); });
 const ro = new ResizeObserver(() => ult && tira()); ro.observe($('hero'));
 function abre() { // al cargar: borrador sin guardar, o el PF de número más alto
   const b = LS.get('borrador');

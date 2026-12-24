@@ -69,6 +69,13 @@ table{border-collapse:collapse;width:100%}th{text-align:left;font-size:14px;colo
 #aviso:empty{display:none}
 .caja{background:var(--soft);padding:18px;border-radius:4px}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 Barlow,sans-serif;margin:0}
+#vAy{display:inline-flex;align-items:center;min-height:44px;color:#fff}.chk{display:flex;gap:10px;align-items:center;min-height:44px}.chk input{width:24px;height:24px;min-height:24px;flex:none;accent-color:var(--btn)}a.bt{display:inline-flex;align-items:center;text-decoration:none}main a{color:inherit}#nlF{display:grid;gap:8px;justify-items:start}
+#pa,#s-crear{font-size:18px;max-width:760px}.barra{display:flex;gap:14px;align-items:center}.barra progress{flex:1;height:12px;accent-color:var(--ok)}
+.pasar{list-style:none;padding:0;margin:0}.pasar>li{border-top:1px solid var(--line);scroll-margin-top:8px}.pasar>li:last-child{border-bottom:1px solid var(--line)}.pasar details{margin:0}.pasar summary{min-height:60px;gap:12px;font-size:20px}.pasar details>summary::before{content:none!important}.pasar summary::after{content:"+";margin-left:auto;font-size:24px;color:var(--dim)}.pasar details[open]>summary::after{content:"−"}.num{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--soft);font-weight:700;flex:none}.pasar details[open] .num{background:var(--btn);color:#fff}.pasar .ya .num{background:var(--ok);color:var(--bg)}
+.cuer{display:grid;gap:12px;padding:4px 0 24px}.ruta{margin:0;padding-left:1.4em}.ruta li{padding:3px 0}.dato{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:8px}.dato span{color:var(--dim);font-size:16px;grid-column:1}.dato b{font-size:24px;line-height:1.2;font-weight:600;overflow-wrap:anywhere;grid-column:1}.dato button{grid-column:2;grid-row:1/3}.dato.sinv b{font-size:17px;font-weight:500;color:var(--ver)}
+.parada{border:2px solid var(--line);border-radius:4px;padding:8px 14px 12px;display:grid;gap:8px}.parada>label{display:flex;gap:12px;align-items:center;min-height:44px;font-size:20px;font-weight:600}.parada>label input{width:26px;height:26px;min-height:26px;accent-color:var(--btn)}.parada .dato:last-child{border:0;padding:0}.parada.ya .dato{display:none}.parada.ya{border-color:var(--ok)}
+.gui{border-top:3px solid var(--deep);padding-top:18px;margin-top:26px;scroll-margin-top:8px;display:grid;gap:12px;font-size:18px}.gui>ol{list-style:none;counter-reset:g;padding:0;margin:0}.gui>ol>li{counter-increment:g;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,390px);gap:14px 40px;align-items:start;padding:22px 0;border-top:1px solid var(--line)}.gui>ol>li>div{display:grid;gap:10px}.gui h3::before{content:counter(g) ". "}.gui h3{font-size:23px}.gui img{width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:#fff}.mks{list-style:none;padding:0;margin:0;display:grid;gap:8px}.mks li{display:flex;gap:10px}.mks i{flex:none;width:28px;height:28px;border-radius:50%;background:#d9480f;color:#fff;font:700 17px/28px Barlow,sans-serif;text-align:center}
+@media(max-width:760px){.gui>ol>li{grid-template-columns:minmax(0,1fr)}}
 [hidden]{display:none!important}
 @media(max-width:900px){#rev{grid-template-columns:minmax(0,1fr)}#res{position:static;max-height:none;order:-1}}
 @media(max-width:600px){.cu{grid-template-columns:repeat(2,minmax(0,1fr))}.pf{grid-template-columns:minmax(0,1fr) auto}.pf>:nth-child(2){grid-column:1/-1;grid-row:2}nav b{flex:1 0 100%}.r{grid-template-columns:repeat(3,minmax(0,1fr));padding:9px 0}.r>:first-child{grid-column:1/-1}.r.h>:first-child{display:none}.r .pide:empty{display:none}
@@ -89,13 +96,13 @@ nav a[aria-current]{border-color:#f5851f}
 #cta.mal{color:#ffb066;font-weight:600}
 @media(max-width:600px){#cta{order:9;flex:1 0 100%;padding-bottom:8px}#tema{margin-left:auto!important}}
 </style>
-<script src="control-pf/puente.js?v=00db0721"></script>
+<script src="control-pf/puente.js?v=778ea4d0"></script>
 </head>
 <body>
 <div id="suite"><div class="in"><a href="app-inicio.html">‹ Inicio</a><span>QC <b>DIGITAL</b></span><span id="cta" role="status">Conectando…</span><button id="tema" type="button">Modo oscuro</button></div></div>
 <header><div class="in">
-<nav><b>Control de protocolos PF</b><a href="#lote">Revisar</a><a href="#revisar">Un PF</a><a href="#crear">Crear PF</a><a href="#planos">Planos</a><a href="#planillas">Planillas</a><a href="#guardados">Guardados</a></nav>
-<div id="hero"><h1 id="vh">Cargando protocolos…</h1><p id="vp">Un momento.</p><svg id="tira" role="img" aria-label="Tramo del protocolo y sus paradas"></svg></div>
+<nav><b>Control de protocolos PF</b><a href="#lote">Revisar</a><a href="#revisar">Un PF</a><a href="#crear">Crear PF</a><a href="#planos">Planos</a><a href="#planillas">Planillas</a><a href="#guardados">Guardados</a><a href="#ayuda">Ayuda</a></nav>
+<div id="hero"><h1 id="vh">Cargando protocolos…</h1><p id="vp">Un momento.</p><a id="vAy" href="#ayuda" hidden>¿Cómo se usa esta parte?</a><svg id="tira" role="img" aria-label="Tramo del protocolo y sus paradas"></svg></div>
 </div></header>
 <main class="in">
 
@@ -106,7 +113,8 @@ nav a[aria-current]{border-color:#f5851f}
       <label>PF anterior de la labor<select id="selPrev"></select></label>
       <label>PF siguiente, si ya existe<select id="selNext"></select></label>
     </div>
-    <div class="fila"><button class="p" id="bGuardar">Guardar</button><button id="bFicha">Copiar ficha</button><button id="bChrome">Copiar pedido para llenarlo en Dalux</button><button id="bSig">Crear el siguiente</button></div>
+    <div class="fila"><button class="p" id="bGuardar">Guardar</button><button id="bPasa">Pasarlo a Dalux</button><button id="bSig">Crear el siguiente</button></div>
+    <details><summary>Copiar todo junto</summary><div class="pila caja"><p>Copia la ficha completa como texto. El pedido para Claude en Chrome sirve solo si tienes esa extensión en tu navegador.</p><div class="fila"><button id="bFicha">Copiar ficha</button><button id="bChrome">Copiar pedido para Claude en Chrome</button></div></div></details>
     <details id="dEntrada"><summary>Traer un PF desde Dalux</summary>
       <div class="pila caja">
         <p>Pide a Claude en Chrome que lea el PF y su anterior, y pega aquí su respuesta.</p>
@@ -125,8 +133,8 @@ nav a[aria-current]{border-color:#f5851f}
 
 <section id="s-lote" hidden><div class="pila">
   <div class="caja" id="loZ"><label class="sube" for="loX">Elegir el Excel de Dalux<input type="file" id="loX" accept=".xlsx,.xlsm,.csv,.txt"></label>
-    <ol class="pasos"><li>En Dalux, abre la lista de formularios y descárgala en Excel.</li><li>Aprieta «Elegir el Excel de Dalux» y busca ese archivo.</li><li>Mira abajo qué hay que corregir. Cada PF dice qué tiene y cómo se arregla.</li></ol><p id="loE" role="status"></p></div>
-  <div class="ir"><a href="#crear"><b>Crear un PF</b><span>Lo pides con tus palabras</span></a><a href="#planos"><b>Llegó un plano nuevo</b><span>Anotas la versión y su fecha</span></a></div>
+    <ol class="pasos"><li>En Dalux, abre la lista de formularios y descárgala completa en Excel. La página separa sola los iniciados de los completados.</li><li>Aprieta «Elegir el Excel de Dalux» y busca ese archivo.</li><li>Mira abajo qué hay que corregir. Cada PF dice qué tiene y cómo se arregla.</li></ol><p id="loE" role="status"></p></div>
+  <div class="ir"><a href="#crear"><b>Crear un PF</b><span>Prepara los datos para copiarlos en Dalux</span></a><a href="#planos"><b>Llegó un plano nuevo</b><span>Anotas la versión y su fecha</span></a></div>
   <div id="loM"></div>
   <div id="loR" class="pila"></div>
   <div class="fila"><button id="loC" hidden>Copiar resultado para Excel</button></div>
@@ -135,13 +143,27 @@ nav a[aria-current]{border-color:#f5851f}
 </div></section>
 
 <section id="s-crear" hidden><div class="pila">
-  <h2>¿Qué PF necesitas?</h2>
-  <label>Escríbelo con tus palabras<textarea id="pedido"></textarea></label>
-  <div class="ejs"><p>¿No sabes cómo pedirlo? Toca un ejemplo y cambia los datos por los tuyos:</p><div id="ejs"></div></div>
-  <div class="fila"><button class="p" id="bPedir">Preparar PF</button><span class="nota" id="pEstado" role="status"></span></div>
+  <div id="cPend" class="caja pila" hidden><p><b>Tienes un PF a medio pasar.</b> <span id="cPendT"></span></p><div class="fila"><a class="bt" href="#pasar">Seguir donde quedé</a></div></div>
+  <div class="caja pila">
+    <label>1. ¿Qué labor avanza? También sirve el número del PF anterior<input id="cL" list="cLs" autocomplete="off" autocapitalize="characters"></label><datalist id="cLs"></datalist>
+    <p id="cI" role="status"></p>
+    <div class="fila"><label>2. Fecha<input id="cF" type="date"></label><label>3. Turno<select id="cT"><option value="">Elige</option><option>Día</option><option>Noche</option></select></label><label>4. ¿Cuántas paradas?<input id="cN" inputmode="numeric" autocomplete="off"></label></div>
+    <div id="cUl" class="pila"><p>5. Última parada del PF anterior. El Excel de Dalux no la trae: mírala en ese PF.</p><div class="fila"><label>Número<input id="cU" inputmode="numeric" autocomplete="off"></label><label>PK<input id="cUP" inputmode="decimal" autocomplete="off"></label></div></div>
+    <div class="fila"><label>m² de malla, si lleva<input id="cM" inputmode="decimal" autocomplete="off"></label><label>PK del levantamiento, si ya está<input id="cV" inputmode="decimal" autocomplete="off"></label></div>
+    <label class="chk"><input type="checkbox" id="cE">Es término de labor</label>
+    <div class="fila"><button class="p" id="bArma">Preparar PF</button><button class="p" id="cPrim" hidden>Empezar el primer PF de esta labor</button></div>
+  </div>
+  <details id="dPal"><summary>Pedirlo con tus palabras</summary><div class="pila caja">
+    <label>Escribe el pedido<textarea id="pedido"></textarea></label>
+    <div class="ejs"><p>Toca un ejemplo y cambia los datos por los tuyos:</p><div id="ejs"></div></div>
+    <div class="fila"><button class="p" id="bPedir">Preparar desde el texto</button></div>
+    <p class="nota">Aquí también puedes indicar N° de guía, m³ y sección. Para un PF que va entre dos ya hechos: “entre el PF 15 y el PF 10”.</p>
+  </div></details>
+  <p id="pEstado" role="status"></p>
   <div id="pRes" class="caja pila" hidden></div>
-  <p class="nota">Puedes indicar: PF anterior o labor, fecha, turno, paradas, última parada del PF anterior y su PK, PK del levantamiento, m² de malla, N° de guía, m³, y si es término de labor. Para un PF que va entre dos ya hechos: “entre el PF 915 y el PF 900”. Nada se envía a Dalux desde aquí.</p>
 </div></section>
+<section id="s-pasar" hidden><div class="pila" id="pa"></div></section>
+
 
 <section id="s-guardados" hidden><div class="pila">
   <h2>Protocolos guardados</h2>
@@ -150,22 +172,32 @@ nav a[aria-current]{border-color:#f5851f}
 </div></section>
 
 <section id="s-planillas" hidden><div class="pila">
-  <div class="pila"><h2>1. Elige la planilla</h2>
-    <label>Archivo Excel de monografías, desde tu carpeta de OneDrive<input type="file" id="plaF" accept=".xlsx,.xlsm"></label>
-    <p id="plaE" role="status" class="nota">Se lee aquí mismo. No se modifica el archivo.</p></div>
+  <h2>1. Carga el Excel de Dalux</h2>
+  <p id="plaD0"></p>
+  <h2 style="margin-top:14px">2. Elige la planilla de control</h2>
+  <div><label class="sube" for="plaF">Elegir la planilla<input type="file" id="plaF" accept=".xlsx,.xlsm"></label>
+    <p id="plaE" role="status">Es la monografía que está en tu OneDrive, por ejemplo la de Nivel Inyección. La página solo la lee: no cambia el archivo.</p></div>
   <div id="plaD" class="pila" hidden>
-    <h2>2. Trae lo que falta desde Dalux</h2>
-    <p>Elige una labor y copia el pedido: incluye los PF con datos vacíos y los que vinieron después del último anotado. Pégalo en Claude en Chrome y trae la respuesta aquí. Si el PF ya está guardado en esta página, sáltate este paso.</p>
-    <div class="fila"><label>Labor<select id="plaH"></select></label><button id="plaP">Copiar pedido de lectura</button></div>
-    <label>Respuesta de Claude en Chrome<textarea id="plaX"></textarea></label>
-    <div class="fila"><button class="p" id="plaC">Guardar estos PF</button><span class="nota" id="plaT" role="status"></span></div>
-    <h2 style="margin-top:20px">3. Pega en la planilla compartida</h2>
-    <p>Abre la planilla en Excel, copia las filas y pégalas en la celda indicada. Así no pisas lo que otra persona esté ingresando. Las celdas que ya tienen un dato nunca se cambian: si no coinciden, se avisa.</p>
-    <div id="plaL"></div><p class="nota" id="plaO"></p>
-    <details><summary>Descargar una copia ya llenada</summary><div class="pila caja"><p>Sirve para revisar o respaldar. No la uses para reemplazar la planilla del OneDrive: borrarías lo que otros ingresaron mientras tanto.</p><div class="fila"><button id="plaB">Descargar copia</button><span class="nota" id="plaBE" role="status"></span></div></div></details>
-    <h2 style="margin-top:20px" id="plaN"></h2>
-    <p>Son avisos para comprobar contra Dalux y los planos. La página no corrige nada de esto.</p>
-    <div id="plaR"></div><div class="fila"><button id="plaRC">Copiar lista para Excel</button></div>
+    <label>Ver<select id="plaH"></select></label>
+    <h2 style="margin-top:14px">3. Pasa a la planilla lo que falta</h2>
+    <ol class="pasos"><li>Abre la planilla en Excel, en el computador.</li><li>Aquí, aprieta el botón Copiar del protocolo.</li><li>En Excel, párate en la celda que dice el botón y pega con Ctrl+V.</li></ol>
+    <p class="nota">Solo se ofrecen celdas vacías. Lo que ya está escrito en la planilla no se toca.</p>
+    <div id="plaL"></div><div id="plaO" class="nota"></div>
+    <h2 style="margin-top:14px" id="plaN"></h2>
+    <p>Son cosas para comprobar. Corrige en Excel las que correspondan y descarta las que no te sirvan: no vuelven a salir cuando cargues otra vez la planilla, y siempre puedes recuperarlas.</p>
+    <div id="plaU" role="status" style="position:sticky;top:8px;z-index:5"></div>
+    <div id="plaR"></div>
+    <div class="fila"><button id="plaRC">Copiar lista para Excel</button></div>
+    <div id="plaV"></div>
+    <details><summary>Otras opciones</summary><div class="pila caja">
+      <h3>Descargar una copia ya llenada</h3>
+      <p>Sirve para revisar o respaldar. No la uses para reemplazar la planilla del OneDrive: borrarías lo que otros ingresaron mientras tanto.</p><div class="fila"><button id="plaB">Descargar copia</button><span class="nota" id="plaBE" role="status"></span></div>
+      <h3>Pegar los datos de un PF como texto</h3>
+      <p>Solo si usas Claude en Chrome. Elige una labor arriba, copia el pedido y pega aquí la respuesta.</p>
+      <div class="fila"><button id="plaP">Copiar pedido de lectura</button></div>
+      <label>Respuesta<textarea id="plaX"></textarea></label>
+      <div class="fila"><button id="plaC">Guardar estos PF</button><span class="nota" id="plaT" role="status"></span></div>
+    </div></details>
   </div>
 </div></section>
 
@@ -179,6 +211,17 @@ nav a[aria-current]{border-color:#f5851f}
     <div id="nvS" class="pila"></div>
     <div class="fila"><button class="p" id="nvB">Guardar versión</button></div>
     <p id="nvE" role="status"></p></div>
+  <h2 style="margin-top:20px">Aparece una labor nueva</h2>
+  <p>Si la labor no está en ningún plano, la revisión no sabe cuántos pernos pide y lo deja “por verificar”. Agrégala aquí una vez y queda para siempre. Si vino en una versión nueva del plano, anota primero la versión.</p>
+  <div id="nlF" class="ejs"></div>
+  <div class="caja pila">
+    <label>1. ¿En qué plano aparece?<select id="nlP"></select></label>
+    <div id="nlO" class="fila" hidden><label>Nivel<select id="nlA"><option>Producción</option><option>Hundimiento</option><option>Extracción</option><option>Acarreo</option><option>Inyección</option></select></label><label>Código del plano<input id="nlC" autocomplete="off"></label><label>Versión<input id="nlV" inputmode="numeric" autocomplete="off"></label><label>Fecha del timbre del plano<input id="nlT" placeholder="dd-mm-aaaa" autocomplete="off"></label></div>
+    <label>2. Nombre de la labor, igual que en Dalux<input id="nlL" autocomplete="off" autocapitalize="characters"></label><p id="nlI" class="nota" role="status"></p>
+    <label>3. ¿Qué sección le toca según el plano?<select id="nlS"></select></label><p id="nlR"></p>
+    <div id="nlD" class="fila" hidden><label>Sección<input id="nl_sec" autocomplete="off"></label><label>Se usa en<select id="nl_tipo"><option value="*">Avance y término</option><option value="A">Avance</option><option value="T">Término de labor</option></select></label><label>Pernos por parada<input id="nl_n" inputmode="numeric" autocomplete="off"></label><label>Largo perno 1 (m)<input id="nl_l1" inputmode="decimal" autocomplete="off"></label><label>Largo perno 2 (m)<input id="nl_l2" inputmode="decimal" autocomplete="off"></label><label>Malla<select id="nl_malla"><option value="">Sin dato</option><option value="G">Gradiente a gradiente</option><option value="P">Hasta piso</option><option value="A">Acodamiento</option></select></label><label>Shotcrete (mm)<input id="nl_esp" inputmode="decimal" autocomplete="off"></label></div>
+    <div class="fila"><button class="p" id="nlB">Agregar labor</button></div>
+    <p id="nlE" role="status"></p></div>
   <details><summary>Ver y corregir la tabla completa</summary><div class="pila">
   <p id="plInfo"></p>
   <p class="nota">En Labor, * reemplaza cualquier texto y ! excluye. Una fila “por verificar” avisa, pero no marca error. Las celdas vacías son datos que los documentos no traen.</p>
@@ -186,12 +229,14 @@ nav a[aria-current]{border-color:#f5851f}
   <div class="fila"><label>Fecha en que verificaste la tabla en Box<input id="plFecha" placeholder="dd-mm-aaaa"></label><button class="p" id="bPl">Guardar tabla</button><button id="bPlN">Agregar fila</button></div>
   <div class="scroll" id="plT"></div></div></details>
 </div></section>
+<section id="s-ayuda" hidden><div class="pila"><div class="caja pila"><h2>Lo principal</h2><ul class="pasos"><li><b>Esta página nunca entra a Dalux.</b> No crea, no corrige y no envía nada allá. Eso siempre lo haces tú.</li><li>Descarga de Dalux la <b>lista completa</b>, no solo los iniciados. Los completados sirven para comparar cada PF con el anterior de su labor.</li><li>Lo de todos los días es <b>Revisar</b>. Las demás pestañas se usan cuando las necesitas.</li></ul></div><div class="ir"><a href="#ayuda-lote"><b>Revisar</b><span>Encuentra los errores de todos tus PF</span></a><a href="#ayuda-revisar"><b>Un PF</b><span>Mira uno solo, dato por dato</span></a><a href="#ayuda-crear"><b>Crear PF</b><span>Prepara los datos y los copias en Dalux</span></a><a href="#ayuda-planos"><b>Planos</b><span>Versiones y labores nuevas</span></a><a href="#ayuda-planillas"><b>Planillas</b><span>Pasa los PF al Excel de control</span></a><a href="#ayuda-guardados"><b>Guardados</b><span>Busca un PF ya cargado</span></a></div><section class="gui" id="ayuda-lote"><h2>Revisar</h2><p>Cargas el Excel y la página te dice qué corregir. No gasta mensajes de Claude.</p><ol><li><div><h3>Carga el Excel de Dalux</h3><p>En Dalux descarga la lista completa de formularios. Aquí aprieta «Elegir el Excel de Dalux» (1) y elige ese archivo. Repítelo cada vez que quieras revisar: se actualiza lo que cambió.</p></div><img src="control-pf/ayuda/revisar-1.webp" width="390" height="108" loading="lazy" alt="Botón Elegir el Excel de Dalux"></li><li><div><h3>Mira los cuatro grupos</h3><p>Solo cuentan los PF iniciados. Toca un grupo para ver sus PF.</p><ul class="mks"><li><i>1</i><span><b>Corregir:</b> hay un dato malo.</span></li><li><i>2</i><span><b>Decidir tú:</b> algo no calza, pero puede estar bien. Tú lo confirmas.</span></li><li><i>3</i><span><b>Por completar:</b> faltan datos y el PF sigue con el inspector.</span></li><li><i>4</i><span><b>Sin errores:</b> bien en todo lo que trae el archivo.</span></li></ul></div><img src="control-pf/ayuda/revisar-2.webp" width="390" height="338" loading="lazy" alt="Cuatro grupos con la cantidad de PF en cada uno"></li><li><div><h3>Corrige en Dalux</h3><p>Cada PF dice qué está malo y si primero hay que devolverlo. Corrige en Dalux, descarga otra vez la lista y cárgala: el error debe desaparecer. Con <b>Ver</b> (1) abres ese PF completo.</p></div><img src="control-pf/ayuda/revisar-3.webp" width="390" height="308" loading="lazy" alt="Un PF con su error de empalme explicado"></li></ol><p>El Excel no trae todo. La mensura, las guías adjuntas y los pernos de cada parada se revisan mirando Dalux.</p></section><section class="gui" id="ayuda-revisar"><h2>Un PF</h2><p>Es la misma revisión, pero de un solo PF y con todos sus datos a la vista: qué tiene, qué le falta y qué está malo.</p><ol><li><div><h3>Elige el PF</h3><ul class="mks"><li><i>1</i><span>El PF que quieres mirar.</span></li><li><i>2</i><span>El anterior de su labor. La página lo busca sola; cámbialo si no es ese.</span></li><li><i>3</i><span>La ficha para copiar sus datos en Dalux.</span></li></ul></div><img src="control-pf/ayuda/unpf-1.webp" width="390" height="372" loading="lazy" alt="Selector de PF en revisión y de PF anterior"></li><li><div><h3>Lee el resultado</h3><p>Primero sale lo que hay que corregir. “No vino en el archivo” no es un error: ese dato no está en el Excel. “Por verificar a mano” es lo que tienes que mirar tú.</p></div><img src="control-pf/ayuda/unpf-2.webp" width="390" height="420" loading="lazy" alt="Resultado con un error por corregir"></li><li><div><h3>Mira el dato marcado</h3><p>El dato malo queda en rojo (1), al lado del PF anterior. Puedes escribir otro valor y ver si se arregla. Eso cambia solo esta página: en Dalux lo corriges tú. Aprieta <b>Guardar</b> para conservarlo.</p></div><img src="control-pf/ayuda/unpf-3.webp" width="390" height="606" loading="lazy" alt="PK inicial marcado en rojo junto al del PF anterior"></li></ol></section><section class="gui" id="ayuda-crear"><h2>Crear PF</h2><p>La página calcula los datos del PF que sigue. Tú creas el PF en Dalux, pones el pin en el plano y copias los datos. El plano de Dalux no se puede anclar desde aquí.</p><ol><li><div><h3>Di qué labor avanza</h3><p>Escribe la labor o el número del PF anterior (1). La página muestra a cuál sigue: comprueba que sea el correcto. Completa fecha, turno y paradas, y aprieta <b>Preparar PF</b> (2).</p><p>Si te pide la última parada, mírala en el PF anterior: el Excel no la trae.</p></div><img src="control-pf/ayuda/crear-1.webp" width="390" height="767" loading="lazy" alt="Formulario de Crear PF con la labor escrita"></li><li><div><h3>Revisa lo que calculó</h3><p>El PK inicial sale del final del PF anterior. El PK final queda vacío hasta que mensura tenga el levantamiento. Si está bien, aprieta <b>Pasarlo a Dalux</b> (1).</p></div><img src="control-pf/ayuda/crear-2.webp" width="390" height="862" loading="lazy" alt="Resumen del PF preparado"></li><li><div><h3>Crea el PF y pon el pin</h3><p>Desde aquí la página te lleva paso a paso, en el orden del formulario. Puedes prepararlo en el computador y seguir en el celular.</p><p>El pin es lo que le dice a Dalux el nivel y la labor. Se pone en el plano de Minería de ese nivel, sobre la tronadura nueva.</p></div><img src="control-pf/ayuda/crear-3.webp" width="390" height="552" loading="lazy" alt="Paso para poner el pin en el plano"></li><li><div><h3>Copia cada dato</h3><p>Aprieta <b>Copiar</b> (1), cambia a Dalux y pega. Vuelve y sigue con el próximo. Al terminar el paso, aprieta <b>Listo, seguir</b> (2).</p></div><img src="control-pf/ayuda/crear-4.webp" width="390" height="475" loading="lazy" alt="Fecha, turno y PK con sus botones Copiar"></li><li><div><h3>Pasa las paradas de a una</h3><p>Marca cada parada cuando ya esté en Dalux (1). Así no se repite ni se salta ninguna.</p></div><img src="control-pf/ayuda/crear-5.webp" width="390" height="620" loading="lazy" alt="Lista de paradas, una ya marcada"></li><li><div><h3>Anota el número</h3><p>Guarda en Dalux. Después escribe aquí el número que le puso (1) y guárdalo (2). El plano de fortificación se agrega al final, cuando va a firma.</p></div><img src="control-pf/ayuda/crear-6.webp" width="390" height="273" loading="lazy" alt="Casillero para el número que asignó Dalux"></li></ol></section><section class="gui" id="ayuda-planos"><h2>Planos</h2><p>De aquí sale cuántos pernos, qué largo y qué malla exige cada labor. Se usa solo cuando llega una versión nueva o aparece una labor nueva. Lo demás ya está cargado.</p><ol><li><div><h3>Llegó una versión nueva</h3><ul class="mks"><li><i>1</i><span>El plano que cambió.</span></li><li><i>2</i><span>El número de la versión nueva.</span></li><li><i>3</i><span>La fecha del timbre del plano. Desde ese día manda la versión nueva.</span></li><li><i>4</i><span>Si cambia la fortificación o se mantiene.</span></li><li><i>5</i><span>Si cambia, corrige solo lo distinto. Por ejemplo, de 11 a 10 pernos.</span></li></ul><p>Los PF anteriores a esa fecha se siguen revisando con la versión que tenían.</p></div><img src="control-pf/ayuda/planos-1.webp" width="390" height="1160" loading="lazy" alt="Formulario para anotar una versión nueva"></li><li><div><h3>Aparece una labor nueva</h3><p>Si la labor venía en una versión nueva, anota primero la versión.</p><ul class="mks"><li><i>1</i><span>La página avisa si un PF en curso tiene una labor que no está en ningún plano. Tócala, o escribe el nombre.</span></li><li><i>2</i><span>El plano donde aparece.</span></li><li><i>3</i><span>La sección. Si es igual a la de otra labor, elígela y se copian sus datos. Si no, elige “Otra sección” y complétala.</span></li><li><i>4</i><span>Agrégala. Desde ahí se revisa como las demás.</span></li></ul></div><img src="control-pf/ayuda/planos-2.webp" width="390" height="580" loading="lazy" alt="Formulario para agregar una labor nueva"></li></ol><p>Mientras una labor no esté agregada, no se inventa nada: la página la deja por verificar.</p></section><section class="gui" id="ayuda-planillas"><h2>Planillas</h2><p>Compara la planilla de control con los PF que cargaste en Revisar. La página solo lee la planilla: lo que se pega en Excel lo pegas tú. Conviene usarla en el computador.</p><ol><li><div><h3>Elige la planilla</h3><p>Primero carga el Excel de Dalux en Revisar. Después, en Planillas, elige la monografía de tu OneDrive. Con <b>Ver</b> te quedas con una sola labor.</p></div></li><li><div><h3>Pasa lo que falta</h3><p>Cada PF que no está en la planilla sale con sus filas armadas. Aprieta <b>Copiar filas</b> (1), párate en Excel en la celda que dice el botón y pega con Ctrl+V. Lo que ya está escrito no se toca.</p></div><img src="control-pf/ayuda/planillas-2.webp" width="390" height="809" loading="lazy" alt="Un PF listo para copiar a la planilla"></li><li><div><h3>Descarta lo que no sirve</h3><p>Las observaciones son para comprobar.</p><ul class="mks"><li><i>1</i><span>Descarta juntas las de protocolos en papel que ya no puedes ver.</span></li><li><i>2</i><span>O descarta una sola.</span></li></ul><p>Las descartadas no vuelven a salir. Si te equivocas, están en la lista “Descartadas” para recuperarlas.</p></div><img src="control-pf/ayuda/planillas-3.webp" width="390" height="616" loading="lazy" alt="Observaciones con sus botones para descartar"></li></ol></section><section class="gui" id="ayuda-guardados"><h2>Guardados</h2><p>Es el archivo de todos los PF que cargaste. No tienes que guardar nada a mano: se llena solo con el Excel. Sirve para buscar.</p><ol><li><div><h3>Busca y abre</h3><ul class="mks"><li><i>1</i><span>Escribe un número o una labor. Los completados salen solo al buscarlos.</span></li><li><i>2</i><span>Abre el PF en la pestaña Un PF.</span></li></ul><p><b>Borrar</b> lo quita de esta página, no de Dalux. <b>Copiar tabla para Excel</b> copia la lista que estás viendo.</p></div><img src="control-pf/ayuda/guardados-1.webp" width="390" height="760" loading="lazy" alt="Búsqueda de PF guardados por labor"></li></ol></section></div></section>
 </main>
 <div id="aviso" role="status"></div>
-<script src="control-pf/nucleo.js?v=00db0721"></script>
-<script src="control-pf/tabla.js?v=00db0721"></script>
-<script src="control-pf/planilla.js?v=00db0721"></script>
-<script src="control-pf/lote.js?v=00db0721"></script>
-<script src="control-pf/app.js?v=00db0721"></script>
+<script src="control-pf/nucleo.js?v=778ea4d0"></script>
+<script src="control-pf/tabla.js?v=778ea4d0"></script>
+<script src="control-pf/planilla.js?v=778ea4d0"></script>
+<script src="control-pf/lote.js?v=778ea4d0"></script>
+<script src="control-pf/pasar.js?v=778ea4d0"></script>
+<script src="control-pf/app.js?v=778ea4d0"></script>
 </body>
 </html>

@@ -396,7 +396,7 @@ function crear(prev, o, next, tabla) {
   if (!o.termino && !lev) avisos.push(`El PK ${menor ? 'inicial' : 'final'} queda vacío hasta tener el levantamiento.`);
   if (o.termino) { pf.sec = o.sec || ''; pf.m_inst = 'Hasta piso'; avisos.push('En término de labor la sección cambia; confírmala en el plano.'); }
   // La misma labor puede cambiar de sección según el PK
-  if (!o.sec) { const s = [...new Set(candidatas(pf, tabla).filter(r => r.sec && r.conf !== 'r').map(r => r.sec))]; if (s.length === 1 && nSec(s[0]) !== nSec(pf.sec)) { avisos.push(`La sección pasa de ${prev.sec || 'vacía'} a ${s[0]} según la tabla de planos.`); pf.sec = s[0]; } }
+  if (!o.sec) { const s = [...new Set(candidatas(pf, tabla).filter(r => r.sec && r.conf !== 'r').map(r => r.sec))]; if (s.length === 1 && nSec(s[0]) !== nSec(pf.sec)) { avisos.push(prev.sec ? `La sección pasa de ${prev.sec} a ${s[0]} según la tabla de planos.` : `La sección ${s[0]} sale de la tabla de planos. Confírmala.`); pf.sec = s[0]; } }
   const fila = filaDe(pf, tabla), I = nSec(pf.sec) === 'I';
   if (fila) { if (fila.l1) pf.p_l1 = fila.l1; if (!I) pf.p_l2 = fila.l2 || 'No aplica'; if (fila.malla) pf.m_inst = MALLAS[fila.malla]; }
   if (I) Object.assign(pf, { p_l1: pf.p_l1 || '3,5', p_l2: 'No aplica', p_fib: 'SI', p_fl: '2,5' }); else pf.p_fib ||= 'NO';
