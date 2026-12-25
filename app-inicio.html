@@ -323,6 +323,10 @@
 
   <!-- ============ INICIO ============ -->
   <div class="panel act" id="p-inicio">
+    <!-- Solo aparece en las cuentas habilitadas (tabla pf_accesos) -->
+    <section id="accesoPFi" style="padding-bottom:4px;display:none;">
+      <a class="herr destacada" href="control-pf.html"><span class="emo">&#9989;</span><span class="cuerpo"><span class="nom">Control de protocolos PF</span><span class="sub">Revisar y corregir los protocolos de Dalux</span></span><span class="flecha">&rsaquo;</span></a>
+    </section>
     <section>
       <div class="hero">
         <div class="hero-fila">
@@ -1548,7 +1552,7 @@ window.addEventListener('online', cargarBitacora);
 
 /* Muestra el acceso a control-pf.html solo a las cuentas habilitadas */
 async function mostrarAccesoPF(){
-  const k = 'pf_acceso_' + SB.ses.uid, ver = si => { document.getElementById('accesoPF').style.display = si ? '' : 'none'; };
+  const k = 'pf_acceso_' + SB.ses.uid, ver = si => { for(const i of ['accesoPF','accesoPFi']) document.getElementById(i).style.display = si ? '' : 'none'; };
   ver(almacen.get(k) === '1');
   try { const f = await SB.consultar('pf_accesos', 'select=user_id&limit=1'); almacen.set(k, f.length ? '1' : '0'); ver(f.length); } catch(e){}
 }

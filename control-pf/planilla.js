@@ -157,7 +157,7 @@ function planear(L, pf, ocupadas = {}) {
   if (!/^\d+$/.test(n)) return no('Falta el número de PF.');
   if (!h) return no(`La planilla no tiene una hoja para ${pf.labor || 'esta labor'}. Si la labor es nueva, duplica la hoja PLANTILLA en Excel, ponle el nombre de la labor y vuelve a cargar el archivo.`);
   if (pf.parcial) return no('Es una referencia incompleta, no un PF leído de Dalux.');
-  const k = h.k, ul = h.B.at(-1), T = pf.tipo === 'Término de labor'; let P = pf.paradas || [], LT = P.map(p => letras(pf, p, k)), ded = null; const m = LT.find(x => x.mal); if (m) return no(`No se puede llenar: ${m.mal}.`);
+  const k = h.k, ul = h.B.at(-1), T = pf.tipo === 'Término de labor'; let P = pf.paradas || [], sinB = P.length > 0 && P.every(p => vacio(p.b)), LT = P.map(p => sinB ? { b: {} } : letras(pf, p, k)), ded = null; const m = LT.find(x => x.mal); if (m) return no(`No se puede llenar: ${m.mal}.`);
   for (const [c, l] of [['pkIni', 'PK inicial'], ['pkFin', 'PK final'], ['m_m2', 'm² de malla'], ['r_rec', 'm³'], ['s_rec', 'm³']]) if (Number.isNaN(mm(pf[c]))) return no(`${l} está mal escrito: "${pf[c]}".`);
   if (P.some(p => !(mm(p.pk) >= 0) || mm(p.pk) == null)) return no('Hay una parada sin PK o con el PK mal escrito.');
   const f = vacio(pf.fecha) ? null : fecha(pf.fecha); if (!vacio(pf.fecha) && !f) return no(`La fecha está mal escrita: "${pf.fecha}".`);
@@ -178,7 +178,7 @@ function planear(L, pf, ocupadas = {}) {
     else P.forEach((p, i) => { const q = b.P[i], w = nPar(p), t = 'Parada ' + (p.n || i + 1);
       if (typeof w === 'number' ? num(q.n) !== w * 1000 : q.n != null && typeof q.n === 'number') X.push(`${t}: en la planilla es la ${q.n ?? '(vacía)'} (fila ${q.r}).`);
       if (num(q.pk) !== mm(p.pk)) X.push(`${t}: PK ${typeof q.pk === 'number' ? fmt(num(q.pk), 1) : q.pk ?? 'vacío'} en la planilla y ${p.pk} en el PF (fila ${q.r}).`);
-      const s = JSON.stringify; if (!Object.keys(q.b).length) for (const j in LT[i].b) pon(k.per[j], q.r, LT[i].b[j], 'Pernos'); else if (s(q.b) !== s(LT[i].b)) X.push(`${t}: los pernos no son iguales. Planilla ${resumen(q.b)}; PF ${resumen(LT[i].b)} (fila ${q.r}).`); });
+      const s = JSON.stringify; if (!Object.keys(q.b).length) for (const j in LT[i].b) pon(k.per[j], q.r, LT[i].b[j], 'Pernos'); else if (!sinB && s(q.b) !== s(LT[i].b)) X.push(`${t}: los pernos no son iguales. Planilla ${resumen(q.b)}; PF ${resumen(LT[i].b)} (fila ${q.r}).`); });
     if (!esPF(b.fol)) A.push(`En la planilla el folio está escrito "${b.fol}". Confirma que sea el PF ${n} y no la numeración antigua en papel.`);
     return { tipo: C.length ? 'completa' : 'igual', C, avisos: A, choques: X, h, r1: b.r1, r2: b.r2, n, pf };
   }
@@ -187,6 +187,9 @@ function planear(L, pf, ocupadas = {}) {
   if (baja) return no('Esta hoja crece hacia arriba (la labor avanza hacia PK menor). Esa forma todavía no la llena la página.');
   const antes = ocupadas[h.nombre], r1 = antes ? antes.r2 + 1 : ul ? ul.r2 + 1 : k.r + 1, prevP = antes ? antes.ult : ul?.P.at(-1), prevF = antes ? antes.pkf : ul?.pkf;
   if (!P.length) { ded = deduce(pf, prevP, prevF); if (ded.mal) return { ...no(`Es nuevo en la planilla, pero el Excel de Dalux no trae sus paradas y no se pueden calcular: ${ded.mal}.`), faltaP: 1 }; P = ded.P; LT = P.map(() => ({ b: ded.b })); }
+  else if (sinB) { const np = Object.keys(prevP?.b || {}).length, tt = mm(pf.p_t1), otr = (mm(pf.p_t2) || 0) + (mm(pf.p_ft) || 0); // el Excel trae número y PK de cada fila, pero no qué pernos lleva
+    if (T || !np || otr || tt !== np * P.length * 1000) return { ...no(`Es nuevo en la planilla, pero el Excel de Dalux no dice qué pernos lleva cada fila${T ? ' y es un término de labor' : np ? ` y no calza con las filas anteriores: ${P.length} filas de ${np} pernos y Dalux dice ${pf.p_t1 || 'un total vacío'}` : ''}.`), faltaP: 1 };
+    ded = { b: prevP.b, real: 1 }; LT = P.map(() => ({ b: prevP.b })); }
   const fin = r1 + P.length - 1, est = ul?.P.at(-1), sube = (c, r) => { for (; r > k.r; r--) { const v = c && h.v(colL(c) + r); if (v != null) return v; } return null; }, uR = ul?.r2 ?? k.r;
   const dup = ul && h.B.findLast(b => b.r2 > b.r1), comb = new Set(dup ? h.m.filter(m => m.r1 === dup.r1 && m.r2 === dup.r2 && m.c1 === m.c2).map(m => m.c1) : [k.labor, k.pki, k.pkf, k.av, k.fecha, k.folio, k.malla, k.gs, k.ms, k.es, k.g2, k.m2, k.e2]);
   const pb = vacio(pf.plano) ? null : planoBase(pf.plano), pa = est?.plano; let pkA = prevP && num(prevP.pk);
@@ -203,7 +206,8 @@ function planear(L, pf, ocupadas = {}) {
   });
   const unir = P.length > 1 ? [...comb].filter(Boolean).map(c => `${colL(c)}${r1}:${colL(c)}${fin}`) : [];
   // avisos al agregar
-  if (ded) A.push(`Calculado desde la fila anterior, porque el Excel de Dalux no lo trae: ${P.length === 1 ? 'parada ' + P[0].n + ' en ' + P[0].pk : `paradas ${P[0].n} a ${P.at(-1).n}, de ${P[0].pk} a ${P.at(-1).pk}`}, ${Object.keys(ded.b).length} pernos por parada (${resumen(ded.b)}), sección y plano. Compáralo con el PF en Dalux antes de pegar.`);
+  if (ded?.real) A.push(`Los números y PK de las filas vienen de Dalux. Los pernos de cada fila se copiaron de la anterior (${resumen(ded.b)}), igual que la sección y el plano. Compáralo con el PF en Dalux antes de pegar.`);
+  else if (ded) A.push(`Calculado desde la fila anterior, porque el Excel de Dalux no lo trae: ${P.length === 1 ? 'parada ' + P[0].n + ' en ' + P[0].pk : `paradas ${P[0].n} a ${P.at(-1).n}, de ${P[0].pk} a ${P.at(-1).pk}`}, ${Object.keys(ded.b).length} pernos por parada (${resumen(ded.b)}), sección y plano. Compáralo con el PF en Dalux antes de pegar.`);
   const np = P.map(nPar), up = prevP?.n, a = mm(pf.pkIni), z = num(prevF);
   if (typeof up === 'number' && typeof np[0] === 'number' && np[0] !== up + 1) A.push(`La planilla termina en la parada ${up} y este PF parte en la ${np[0]}.`);
   if (a != null && z != null && a !== z) A.push(`El PK inicial es ${fmt(a)} y el último PK final de la hoja es ${fmt(z)}: diferencia de ${fmt(Math.abs(a - z))} m.`);

@@ -25,16 +25,17 @@ const texto = b => { try { return new TextDecoder('utf-8', { fatal: true }).deco
 
 // ---------- qué es cada columna ----------
 const PAR = [['q_n', 'Parada / N°'], ['q_pk', 'Parada / PK'], ['q_b', 'Parada / N° de pernos marcados'], ['q_o', 'Parada / Observación']];
-const OPC = [...CAMPOS.map(c => [c.k, c.l]), ...PAR, ...EXTRA.map(([k, t]) => [k, 'Lista de Dalux / ' + t])], DIC = {}; OPC.forEach(([k, l]) => DIC[norm(l)] = k);
+const OPC = [...CAMPOS.map(c => [c.k, c.l]), ...PAR, ...EXTRA.map(([k, t]) => [k, 'Lista de Dalux / ' + t]), ['m_nota', 'Control de malla / Nota de la instalación']], DIC = {}; OPC.forEach(([k, l]) => DIC[norm(l)] = k);
 { const n = {}; CAMPOS.forEach(c => { const l = norm(c.l.split(' / ')[1]); n[l] = l in n ? null : c.k; }); for (const l in n) if (n[l]) DIC[l] ??= n[l]; }
 const SIN = [[/^PUNTO DE RETENCION/, 'punto'], [/^(FECHA (DE )?CREA(DA|CION)|CREAD[OA]( EL)?)$/, 'creada'], [/^LARGO (DE )?AVANCE/, 'av'], [/^NIVEL$/, 'nivel'], [/^ESTADO$/, 'estado'],
   // Dalux repite el nombre y agrega 2 a la segunda: la primera es sobre roca y la segunda sobre malla
   [/^(N[°º.]?|NUMERO) ?(DE )?GUIA$/, 'r_guia'], [/^(N[°º.]?|NUMERO) ?(DE )?GUIA ?2$/, 's_guia'], [/^M(3|³) RECEP[A-Z]*$/, 'r_rec'], [/^M(3|³) RECEP[A-Z]* ?2$/, 's_rec'], [/^M(3|³) PROY[A-Z]*$/, 'r_proy'], [/^M(3|³) PROY[A-Z]* ?2$/, 's_proy'], [/^ESPESOR( \(?MM\)?)?$/, 'r_esp'], [/^ESPESOR( \(?MM\)?)? ?2$/, 's_esp'], [/^(CON )?FIBRA$/, 'r_fib'], [/^(CON )?FIBRA ?2$/, 's_fib'],
   [/^PLANO DE FORT[A-Z]* ?\d*$/, 'plano'], [/^CONTROL DE MALLA$/, 'm_ap'],
   [/^(PF|N[°ºO]?\.? ?(DE )?(PF|FORMULARIO|PROTOCOLO)|NUMERO|N[°º]|FOLIO|ID)$/, 'pf'], [/^LABOR/, 'labor'], [/^FECHA( DEL? (PF|PROTOCOLO|FORMULARIO))?$/, 'fecha'], [/FECHA.*(EJECUCION|TRONADURA)/, 'x_fecha'], [/^TURNO/, 'turno'],
+  [/^DETALLE (DE )?PERNOS.*OBSERVACION/, 'q_o'], [/^DETALLE (DE )?PERNOS.*PARADA$/, 'q_n'], [/^DETALLE (DE )?PERNOS.*PK$/, 'q_pk'], [/^DETALLE (DE )?PERNOS.*PERNOS?$/, 'q_b'],
   [/PARADA.*PK|PK.*PARADA/, 'q_pk'], [/(N[°º]|NUMERO).*PARADA|^PARADA$/, 'q_n'], [/PERNOS? (DE LA|POR|EN) PARADA|^N[°º] (DE )?PERNOS?$/, 'q_b'], [/OBSERVACION.*(PERNO|PARADA)/, 'q_o'],
   [/PK.*INI|^PKI$/, 'pkIni'], [/PK.*FIN|^PKF$/, 'pkFin'], [/PLANO DE FORT|CODIGO.*PLANO/, 'plano'], [/^PLANO$/, 'area'], [/^SECCION$/, 'sec'], [/PRIMERA CAPA|SHOTCRETE.*ROCA/, 'r_ap'], [/TOTAL.*LARGO.*1/, 'p_t1'], [/TOTAL.*LARGO.*2/, 'p_t2'], [/LARGO.*2/, 'p_l2'], [/LARGO.*1/, 'p_l1'], [/LARGO.*FIBRA/, 'p_fl'], [/(CANTIDAD|TOTAL).*FIBRA/, 'p_ft'], [/PERNOS?.*FIBRA/, 'p_fib'], [/^TOTAL( DE)?( PERNOS)?$/, 'p_tot'],
-  [/INSTALACION.*MALLA/, 'm_inst'], [/TIPO.*MALLA/, 'm_tipo'], [/M(2|²).*MALLA|MALLA.*M(2|²)/, 'm_m2']];
+  [/^3\.5\b/, 'm_inst'], [/^3\.0\b/, 'm_30'], [/^3\.1\b/, 'm_31'], [/^3\.2\b/, 'm_32'], [/^3\.3\b/, 'm_33'], [/^3\.4\b/, 'm_34'], [/^4\.8\b/, 's_sec'], [/^INSTALACION (DE )?MALLA ?\d*$/, 'm_inst'], [/INSTALACION.*MALLA/, 'm_inst'], [/TIPO.*MALLA/, 'm_tipo'], [/M(2|²).*MALLA|MALLA.*M(2|²)/, 'm_m2']];
 const adivina = h => { const n = norm(h).replace(/\s*[:*]$/, ''); return n ? SIN.find(([r]) => r.test(n))?.[1] || DIC[n] || '' : ''; };
 function encabezado(F) { let m = { n: 0, i: -1 }; F.slice(0, 30).forEach((f, i) => { const k = new Set(f.map(x => typeof x === 'string' ? adivina(x) : '').filter(Boolean)), n = k.size + (k.has('pf') ? 2 : 0); if (n > m.n) m = { n, i }; }); return m.i; }
 
@@ -48,7 +49,7 @@ function aFecha(v) {
 const opcion = (f, v) => { const n = norm(v); return f[3].find(o => norm(o) === n) || (f[3] === SN ? /^(SI|S|YES|TRUE|VERDADERO|X|1)$/.test(n) ? 'SI' : /^(NO|N|FALSE|FALSO|0)$/.test(n) ? 'NO' : null : f[3].find(o => n && (norm(o).startsWith(n) || n.startsWith(norm(o)) || n.replace(/\W/g, '') === norm(o).replace(/\W/g, '')))) || null; };
 const CK = Object.fromEntries(CAMPOS.map(c => [c.k, c.f]));
 function armar(F, i, mapa) { // filas -> PF. Un PF puede ocupar varias filas (una por parada)
-  const cols = mapa.map((k, j) => [k, j]).filter(([k]) => k), pfs = new Map(), av = [], hay = new Set(cols.map(([k]) => k)); let p = null, sueltas = 0;
+  const cols = mapa.map((k, j) => [k, j]).filter(([k]) => k), pfs = new Map(), av = [], hay = new Set(cols.map(([k]) => k)); let p = null, sueltas = 0; const otras = new Map();
   const cp = cols.find(([k]) => k === 'pf')?.[1];
   for (const f of F.slice(i + 1)) {
     const c = String(f[cp] ?? '').trim(), n = /(\d+)/.exec(c)?.[1];
@@ -60,22 +61,33 @@ function armar(F, i, mapa) { // filas -> PF. Un PF puede ocupar varias filas (un
       const t = CK[k] || [k, k, 't'];
       if (/fecha|creada/.test(k)) v = aFecha(v);
       else if (k === 'av') v = typeof v === 'number' ? deNum(v) : String(v).trim();
+      else if (k === 'm_nota') v = String(v).trim();
+      else if (k === 'm_inst') { const o = instala(v); if (!o) { otras.set(String(v).trim(), p.pf); continue; } v = o; }
       else if (t[2] === 's') { const o = opcion(t, v); if (!o) { av.push(`PF-${p.pf}: no reconocí "${v}" en ${t[1]}.`); continue; } v = o; }
       else v = typeof v === 'number' ? deNum(v) : t[2] === 'n' ? String(v).trim().replace(/\s*(mm|m²|m2|m³|m3|m)$/i, '') : String(v).trim();
       if (vacio(p[k])) p[k] = v; else if (norm(p[k]) !== norm(v)) av.push(`PF-${p.pf}: ${t[1]} aparece como "${p[k]}" y como "${v}".`);
     }
-    if (q.n || q.pk || q.b) p.paradas.push(q);
+    // Dalux junta todas las paradas en una celda: "12;13;14" y "30.46;31.66;32.86"
+    const S = ['n', 'pk', 'b', 'o'].map(c => String(q[c]).split(';').map(x => x.trim())), nf = Math.max(S[0].length, S[1].length);
+    if (nf > 1) { if (S[0].length !== S[1].length) av.push(`PF-${p.pf}: trae ${S[0].length} números de parada y ${S[1].length} PK.`);
+      for (let i = 0; i < nf; i++) p.paradas.push({ n: S[0][i] || '', pk: (S[1][i] || '').replace('.', ','), b: S[2].length === nf ? S[2][i] : '', o: S[3].length === nf ? S[3][i] : '' }); }
+    else if (q.n || q.pk || q.b) { q.pk = q.pk.replace('.', ','); p.paradas.push(q); }
   }
   const base = CAMPOS.map(c => c.k).filter(k => !k.startsWith('x_') && k !== 'pf' && !hay.has(k)); if (!hay.has('q_n') || !hay.has('q_pk')) base.push('paradas'); if (!hay.has('q_b')) base.push('p_b'); if (!hay.has('q_o')) base.push('p_o');
-  for (const x of pfs.values()) { x.sin = [...base]; if (!hay.has('tipo')) x.tipo = (mm(x.pkIni) != null && mm(x.pkIni) === mm(x.pkFin)) || /'$/.test(nSec(x.sec)) ? 'Término de labor' : 'Avance'; }
+  for (const x of pfs.values()) { x.sin = [...base]; if (!hay.has('tipo')) x.tipo = (mm(x.pkIni) != null && mm(x.pkIni) === mm(x.pkFin)) || cierre(x) || /'$/.test(nSec(x.sec)) ? 'Término de labor' : 'Avance'; }
   // el plano de cada nivel es un campo distinto en Dalux: si ninguno ya enviado a firma lo trae en un nivel, esa columna no vino
   const X = [...pfs.values()], con = new Set(X.filter(p => !vacio(p.plano)).map(p => p.nivel || '')), van = new Set(X.filter(p => enFirma(p) || cerrado(p)).map(p => p.nivel || ''));
+  // una columna con dato en casi ningún PF firmado es otro campo de Dalux con nombre parecido, no el del formulario
+  const fir = X.filter(p => (enFirma(p) || cerrado(p)) && p.m_ap === 'SI'), poca = hay.has('m_inst') && fir.length > 20 && fir.filter(p => !vacio(p.m_inst)).length < fir.length * .05;
   for (const x of X) {
+    if (x.m_nota) { if (x.m_inst === 'Otro' || vacio(x.m_inst)) x.m_inst = (hay.has('m_inst') && instala(x.m_nota)) || 'Otro: ' + x.m_nota; delete x.m_nota; }
+    if (poca && vacio(x.m_inst)) x.sin.push('m_inst');
     if (hay.has('plano') && hay.has('nivel') && van.has(x.nivel || '') && !con.has(x.nivel || '')) x.sin.push('plano');
     if (!hay.has('r_ap') && (!vacio(x.r_guia) || !vacio(x.r_rec))) x.r_ap = 'SI'; if (!hay.has('s_ap') && (!vacio(x.s_guia) || !vacio(x.s_rec))) x.s_ap = 'SI';
     if (!hay.has('p_fib') && mm(x.p_ft) > 0) x.p_fib = 'SI';
     const fl = F.slice(0, i).flat().map(String).filter(t => /^(Estado|Punto de retenci)/i.test(t)).join(', '); x.filtro = fl;
   }
+  if (otras.size) av.push(`La columna Instalación de Malla trae notas y no el tipo de instalación: ${[...otras].map(([v, n]) => `PF-${n}, "${v}"`).join('; ')}.`);
   if (sueltas) av.push(`${pl(sueltas, 'fila quedó', 'filas quedaron')} fuera porque no se reconoce su N° de PF.`);
   return { pfs: [...pfs.values()], av };
 }
@@ -84,11 +96,11 @@ function direccion(L) {
   const G = {}; for (const p of L) (G[nLab(p.labor)] ||= []).push(p);
   for (const g of Object.values(G)) { g.sort((a, b) => +nPF(a.pf) - +nPF(b.pf)); let s = 0; const ini = new Set(), fin = new Set();
     for (const p of g) { // cada frente avanza a su lado: manda el PF anterior que toca a este
-      const a = mm(p.pkIni), b = mm(p.pkFin), t = a != null && fin.has(a) ? 'PK mayor' : b != null && ini.has(b) || b == null && a != null && ini.has(a) ? 'PK menor' : '';
+      const a = mm(p.pkIni), b = mm(p.pkFin), t = sentido(p) || (a != null && fin.has(a) ? 'PK mayor' : b != null && ini.has(b) || b == null && a != null && ini.has(a) ? 'PK menor' : '');
       if (t) s += t === 'PK mayor' ? 1 : -1; if (p.sin?.includes('dir') || !p.dir) p.dir = t; if (a != null) ini.add(a); if (b != null) fin.add(b); }
-    g.forEach(p => p.dir ||= s < 0 ? 'PK menor' : 'PK mayor'); }
+    g.forEach(p => p.dir ||= s < 0 ? 'PK menor' : 'PK mayor'); g.forEach(p => { const c = corrido(p, g); if (c) p.dir = c.pf.dir; }); }
 }
-const une = (v, n) => { if (!v) return n; const o = { ...v, ...Object.fromEntries(Object.entries(n).filter(([k, x]) => !vacio(x) && k !== 'paradas' && k !== 'ok' && k !== 'sin' && !(k === 'tipo' && n.sin.includes('tipo')))) }; if (n.paradas.length) o.paradas = n.paradas; o.sin = n.sin.filter(k => k === 'paradas' || k === 'p_b' || k === 'p_o' ? !o.paradas?.length : k === 'tipo' || k === 'dir' ? !v.sin || v.sin.includes(k) : vacio(o[k])); o.filtro = n.filtro; delete o.parcial; delete o.hist; return o; };
+const une = (v, n) => { if (!v) return n; const o = { ...v, ...Object.fromEntries(Object.entries(n).filter(([k, x]) => !vacio(x) && k !== 'paradas' && k !== 'ok' && k !== 'sin' && !(k === 'tipo' && n.sin.includes('tipo')))) }; if (n.paradas.length) o.paradas = n.paradas.map(x => { const w = (v.paradas || []).find(y => String(y.n) === x.n && mm(y.pk) === mm(x.pk)); return w ? { ...x, b: x.b || w.b, o: x.o || w.o } : x; }); o.sin = n.sin.filter(k => k === 'paradas' ? !o.paradas?.length : k === 'p_b' || k === 'p_o' ? !o.paradas?.some(x => !vacio(x[k[2]])) : k === 'tipo' || k === 'dir' ? !v.sin || v.sin.includes(k) : vacio(o[k])); o.filtro = n.filtro; delete o.parcial; delete o.hist; return o; };
 
 // ---------- revisión del lote ----------
 let ult = [], ver = '', tope = 200, rango = null;
@@ -97,29 +109,29 @@ let info = LSg.get('ultimoArchivo');
 let vistosB = {}; // lo que la persona marcó como "Está bien"
 const claveV = (pf, y) => `${pf}|${y.t}|${y.d}`, claveH = h => h.c + '|' + h.ps.map(p => nPF(p.pf)).sort().join('-') + '|' + h.d;
 const agrupa = (L, k) => { const G = new Map(); for (const p of L) { const x = k(p); G.has(x) ? G.get(x).push(p) : G.set(x, [p]); } return G; };
-const mezcla = p => [String(p.nivel || ''), nLab(p.labor).split('-')[0], mm(p.p_t1) || 0, mm(p.p_t2) || 0, mm(p.p_ft) || 0].join('|');
+const mezcla = p => [String(p.nivel || ''), nLab(p.labor).split('-')[0], mm(p.p_t1) || 0, mm(p.p_t2) || 0, mm(p.p_ft) || 0, p.paradas?.length || 0].join('|');
 const frente = p => mm(p.pkIni) != null && mm(p.pkIni) === mm(p.pkFin), tipoM = p => frente(p) ? 'frente' : String(p.nivel || '') + '|' + nLab(p.labor).split('-')[0];
 function revisarLote(E, H) {
   const A = PF.todos(), T = PF.tabla(), G = agrupa(A, p => nLab(p.labor)), M = agrupa(A.filter(cerrado), mezcla), MA = agrupa(A.filter(p => cerrado(p) && mm(p.m_m2) > 0), tipoM), gu = new Map();
   A.forEach(p => { if (!p.parcial) guiasDe(p).forEach(([g]) => { gu.has(g) || gu.set(g, new Set()); gu.get(g).add(p); }); });
-  return E.map(p => { const n = nPF(p.pf), pv = buscarPrev(p, G.get(nLab(p.labor)) || []), r = revisar(p, pv, null, T), igs = (M.get(mezcla(p)) || []).length;
+  return E.map(p => { const n = nPF(p.pf), LL = G.get(nLab(p.labor)) || [], pv = buscarPrev(p, LL), r = revisarEn(p, pv, corrido(p, LL)?.next || null, T, LL), igs = (M.get(mezcla(p)) || []).length;
     // una combinación de pernos que ya se firmó varias veces en labores iguales no es una alerta
     if (igs >= 3) r.R.forEach(y => { if (y.s === 'ver' && y.t === 'Pernos por parada' && !y.rut) y.rut = 1; });
     // m² de malla: con suficientes PF firmados del mismo tipo, solo llama la atención lo que se sale de lo ya visto
     const mt = (MA.get(tipoM(p)) || []).map(q => mm(q.m_m2)), m2 = mm(p.m_m2);
     if (mt.length >= 5 && m2 > 0) { r.R = r.R.filter(y => !(y.s === 'ver' && y.t === 'm² de malla')); const lo = Math.min(...mt), hi = Math.max(...mt); if ((m2 < lo && (frente(p) || !(mm(p.pkFin) - mm(p.pkIni) < 3000))) || m2 > hi) r.R.push({ e: 5, s: 'ver', t: 'm² de malla', d: `Son ${p.m_m2}. Los ${mt.length} ${frente(p) ? 'frentes' : 'PF parecidos'} ya completados tienen entre ${fmt(lo, 0)} y ${fmt(hi, 0)}. Confirma lo instalado.` }); }
-    const c = clasifica(p, r), cam = H.find(h => h.c === 'cambiado' && h.ps[0] === p); if (cam) { c.o.push({ t: 'PK en el casillero cambiado', d: cam.d }); c.v = c.v.filter(y => y.t !== 'Empalme'); c.i = c.i.filter(y => !/^PK (inicial|final)$/.test(y.t)); }
+    const c = clasifica(p, r), cam = H.find(h => h.c === 'cambiado' && h.ps[0] === p); if (cam) { if (!c.o.some(y => y.t === 'PK en el casillero cambiado')) c.o.push({ t: 'PK en el casillero cambiado', d: cam.d }); c.v = c.v.filter(y => y.t !== 'Empalme'); c.i = c.i.filter(y => !/^PK (inicial|final)$/.test(y.t)); }
     const toca = c.o.some(y => y.t === 'Empalme');
     for (const h of H) if (h.ps.some(q => nPF(q.pf) === n)) { if (h.c === 'solape' || h.c === 'hueco') { if (!toca) c.v.push({ t: h.c === 'solape' ? 'Se pisa con otro PF' : 'No empalma', d: h.d }); } else if (h.c === 'reves' && !c.o.length) c.v.push({ t: 'PK al revés', d: h.d }); }
     for (const [g, q] of guiasDe(p)) for (const o of gu.get(g) || []) if (nPF(o.pf) !== n && !vecinos(p, o)) c.v.push({ t: 'Guía repetida', d: `La ${g} también está en el PF-${nPF(o.pf)}, ${o.labor}. ${o[q + '_rec'] === p[q + '_rec'] ? `Los dos anotan ${p[q + '_rec']} m³: confirma que no sean los mismos.` : 'Confirma cómo se repartieron los m³.'}` });
     c.v = c.v.filter(y => !vistosB[claveV(n, y)]); c.c = c.o.length ? 'o' : c.v.length ? 'v' : c.i.length ? 'i' : 'k';
-    return { p, pv, r, ...c }; });
+    c.cua = cuadra(corrido(p, LL)?.pf || p, pv, corrido(p, LL)?.next || null); return { p, pv, r, ...c }; });
 }
-const HIS = { cambiado: 'PK en el casillero cambiado', reves: 'PK al revés', solape: 'Tramos que se pisan', falta: 'Tramos sin PF, puede faltar uno', hueco: 'Tramos que no empalman', guia: 'Misma guía en labores distintas', plano: 'Sin plano de fortificación', signo: 'Guía con un signo de más' };
+const HIS = { cambiado: 'PK en el casillero cambiado', reves: 'PK al revés', solape: 'Tramos que se pisan', rebasa: 'Filas de pernos fuera de su avance', fila: 'Filas de pernos que no siguen', falta: 'Tramos sin PF, puede faltar uno', hueco: 'Tramos que no empalman', guia: 'Misma guía en labores distintas', plano: 'Sin plano de fortificación', otro: 'Plano distinto al de sus vecinos', signo: 'Guía con un signo de más' };
 const EST = { o: ['Corregir', 'Hay un dato malo'], v: ['Decidir tú', 'Algo no calza y necesita tu criterio'], i: ['Por completar', 'Faltan datos y aún lo tiene el inspector'], k: ['Sin errores', 'Bien en todo lo que trae el archivo'] };
 const COMO = p => vacio(p.punto) ? '' : enInspector(p) ? 'Se corrige con Editar y Guardar.' : `Está en ${p.punto}: primero Devolver, luego Editar.`;
 // qué permite revisar cada columna que todavía no viene
-const PIDE = [['fecha', 'Fecha', 'elegir bien la versión del plano; por ahora se usa la fecha en que se creó'], ['turno', 'Turno', 'ver si falta'], ['sec', 'Sección', 'compararla con el plano'], ['plano', 'Plano de Fortificación de cada nivel', 'ver si está puesto en los PF que ya van a firma y si es la versión correcta. Este archivo solo trae el de algunos niveles'], ['p_l1', 'Largo perno 1', 'compararlo con el plano'], ['p_l2', 'Largo perno 2', 'compararlo con el plano'], ['p_tot', 'TOTAL', 'sumar los pernos'], ['m_inst', 'Instalación de malla', 'ver si es gradiente, piso o acodamiento'], ['m_tipo', 'Tipo de malla', 'confirmar que sea MFI 3500-100'], ['r_ap', 'Aplica Primera Capa de Shotcrete', 'saber si falta la guía sobre roca'], ['s_esp', 'Espesor', 'compararlo con el plano'], ['s_proy', 'M3 Proyectados', 'compararlos con los recepcionados'], ['s_fib', 'Fibra del shotcrete', 'ver si falta']];
+const PIDE = [['fecha', 'Fecha', 'elegir bien la versión del plano; por ahora se usa la fecha en que se creó'], ['turno', 'Turno', 'ver si falta'], ['sec', 'Sección', 'compararla con el plano'], ['plano', 'Plano de Fortificación de cada nivel', 'ver si está puesto y si es la versión correcta. En Dalux cada nivel tiene su propia columna con este mismo nombre: agrégalas todas'], ['paradas', 'DETALLE DE PERNOS, Parada y PK', 'ver que las filas sigan y avancen 1,2 m'], ['p_l1', 'Largo perno 1', 'compararlo con el plano'], ['p_l2', 'Largo perno 2', 'compararlo con el plano'], ['p_tot', 'TOTAL', 'sumar los pernos'], ['m_inst', '3.5 Instalación de malla', 'ver si es gradiente, piso o acodamiento. En Dalux busca la columna que empieza con 3.5, porque la otra trae solo notas'], ['m_tipo', 'Tipo de malla', 'confirmar que sea MFI 3500-100'], ['r_ap', 'Aplica Primera Capa de Shotcrete', 'saber si falta la guía sobre roca'], ['s_esp', 'Espesor', 'compararlo con el plano'], ['s_proy', 'M3 Proyectados', 'compararlos con los recepcionados'], ['s_fib', 'Fibra del shotcrete', 'ver si falta']];
 function pinta() {
   const T = PF.todos().filter(p => !p.parcial).sort((x, y) => +nPF(x.pf) - +nPF(y.pf)); $('loQ').hidden = $('loC').hidden = !T.length;
   const tit = (a, b) => { $('vh').textContent = a; $('vp').textContent = b; };
@@ -137,13 +149,13 @@ function pinta() {
   const abierto = [...document.querySelectorAll('#loR>details[open]')].map(d => d.id);
   $('loR').innerHTML = `<div class="cu" role="group" aria-label="Mostrar">${Object.entries(EST).map(([k, [t, d]]) => `<button class="${k}" data-ver="${k}" aria-pressed="${ver === k}"${n(k) ? '' : ' disabled'}><b>${n(k)}</b><strong>${t}</strong><span>${d}</span></button>`).join('')}</div>
   ${ver ? '<button data-ver="">Mostrar todos</button>' : ''}
-  <div class="pfs">${V.slice(0, tope).map(x => { const p = x.p; return `<article class="pf ${x.c}"><div><h3>PF-${esc(nPF(p.pf))}</h3><p>${esc(p.labor || 'Sin labor')}</p><p class="nota">${p.fecha ? esc(p.fecha) : p.creada ? 'Creado ' + esc(p.creada) : ''}<br>PK ${esc(p.pkIni || 'vacío')} a ${esc(p.pkFin || 'vacío')}</p></div><div><span class="tag ${x.c}">${EST[x.c][0]}</span>${x.o.length ? `<ul>${li(x.o)}</ul>` : ''}${x.v.length ? `${x.o.length ? '<p class="nota">Además, decide tú:</p>' : ''}<ul>${x.v.map(y => `<li><b>${esc(y.t)}.</b> ${esc(y.d)} <button class="bien" data-bien="${esc(claveV(nPF(p.pf), y))}">Está bien</button></li>`).join('')}</ul>` : ''}${x.i.length ? `<p>Falta completar: ${esc(x.i.map(y => y.t).join(', '))}.</p>` : ''}${x.c === 'k' ? '<p>No encontré errores.</p>' : COMO(p) ? `<p class="nota">${esc(COMO(p))}</p>` : ''}</div><button data-ab="${esc(PF.idDe(p))}" aria-label="Ver el PF ${esc(nPF(p.pf))}">Ver</button></article>`; }).join('')}</div>${V.length > tope ? `<button id="loMas">Mostrar ${Math.min(200, V.length - tope)} más</button>` : ''}
-  ${ce.length ? `<details id="d3"><summary>Ya completados: ${HV.length ? pl(HV.length, 'cosa que mirar', 'cosas que mirar') : 'nada que mirar'} en ${ce.length} PF</summary><div class="pila caja"><p>Estos PF ya están firmados. Aquí sale solo lo que no calza entre ellos. Si algo está bien así, márcalo y no vuelve a salir.</p>${Object.entries(HIS).map(([k, t]) => { const L = HV.filter(h => h.c === k); return L.length ? `<div><h3>${t} (${L.length})</h3><ul class="his">${L.map(h => `<li>${k === 'guia' || k === 'plano' || k === 'signo' ? '' : `<b>${esc(k === 'reves' ? 'PF-' + nPF(h.ps[0].pf) + ', ' : '')}${esc(h.labor)}.</b> `}${esc(h.d)} <button class="bien" data-bien="${esc(claveH(h))}">Está bien</button></li>`).join('')}</ul></div>` : ''; }).join('')}</div></details>` : ''}
+  <div class="pfs">${V.slice(0, tope).map(x => { const p = x.p; return `<article class="pf ${x.c}"><div><h3>PF-${esc(nPF(p.pf))}</h3><p>${esc(p.labor || 'Sin labor')}</p><p class="nota">${p.fecha ? esc(p.fecha) : p.creada ? 'Creado ' + esc(p.creada) : ''}<br>PK ${esc(p.pkIni || 'vacío')} a ${esc(p.pkFin || 'vacío')}</p></div><div><span class="tag ${x.c}">${EST[x.c][0]}</span>${x.o.length ? `<ul>${li(x.o)}</ul>` : ''}${x.v.length ? `${x.o.length ? '<p class="nota">Además, decide tú:</p>' : ''}<ul>${x.v.map(y => `<li><b>${esc(y.t)}.</b> ${esc(y.d)} <button class="bien" data-bien="${esc(claveV(nPF(p.pf), y))}">Está bien</button></li>`).join('')}</ul>` : ''}${x.i.length ? `<p>Falta completar: ${esc(x.i.map(y => y.t).join(', '))}.</p>` : ''}${x.cua?.hay && !x.cua.malas && x.cua.av ? `<p class="nota">Filas de pernos correctas: en ${fmt(x.cua.av)} m de avance ${x.cua.E.length === 1 ? 'cabe 1' : `caben ${x.cua.E.length}`}${x.cua.E.length ? `, de la ${x.cua.E[0].n} a la ${x.cua.E.at(-1).n}` : ''}.</p>`.replace(/, de la (\d+) a la \1\./, ', la $1.') : ''}${x.c === 'k' ? '<p>No encontré errores.</p>' : COMO(p) ? `<p class="nota">${esc(COMO(p))}</p>` : ''}</div><button data-ab="${esc(PF.idDe(p))}" aria-label="Ver el PF ${esc(nPF(p.pf))}">Ver</button></article>`; }).join('')}</div>${V.length > tope ? `<button id="loMas">Mostrar ${Math.min(200, V.length - tope)} más</button>` : ''}
+  ${ce.length ? `<details id="d3"><summary>Ya completados: ${HV.length ? pl(HV.length, 'cosa que mirar', 'cosas que mirar') : 'nada que mirar'} en ${ce.length} PF</summary><div class="pila caja"><p>Estos PF ya están firmados. Aquí sale solo lo que no calza entre ellos. Si algo está bien así, márcalo y no vuelve a salir.</p>${Object.entries(HIS).map(([k, t]) => { const L = HV.filter(h => h.c === k); return L.length ? `<div><h3>${t} (${L.length})</h3><ul class="his">${L.map(h => `<li>${k === 'guia' || k === 'plano' || k === 'otro' || k === 'signo' ? '' : `<b>${esc(k === 'reves' ? 'PF-' + nPF(h.ps[0].pf) + ', ' : '')}${esc(h.labor)}.</b> `}${esc(h.d)} <button class="bien" data-bien="${esc(claveH(h))}">Está bien</button></li>`).join('')}</ul></div>` : ''; }).join('')}</div></details>` : ''}
   ${ce.length && (a || b || lab) ? `<details id="d4"><summary>PF completados de tu búsqueda (${ce.length})</summary><ul class="his">${ce.slice(0, 200).map(p => `<li><b>PF-${esc(nPF(p.pf))}</b> ${esc(p.labor)}, PK ${esc(p.pkIni || 'vacío')} a ${esc(p.pkFin || 'vacío')} <button class="bien" data-ab="${esc(PF.idDe(p))}">Ver</button></li>`).join('')}</ul>${ce.length > 200 ? '<p class="nota">Se muestran los primeros 200.</p>' : ''}</details>` : ''}
   ${nv ? `<div class="fila"><button id="loV">Volver a mostrar lo que marqué como "Está bien" (${nv})</button></div>` : ''}
   ${X.some(x => x.p.filtro) ? `<div class="it ver"><b>El archivo viene filtrado (${esc(X.find(x => x.p.filtro).p.filtro)})</b>Faltan los PF anteriores de cada labor, así que casi no se pudo revisar si los PK empalman. En Dalux quita ese filtro antes de exportar.</div>` : ''}
   ${fal.length ? `<details id="d1"><summary>Agrega estas columnas en Dalux para revisar más (${fal.length})</summary><ul class="okl">${fal.map(([, t, d]) => `<li><b>${esc(t)}</b>: para ${esc(d)}.</li>`).join('')}</ul></details>` : ''}
-  <details id="d2"><summary>Lo que no se pudo comprobar</summary><ul class="okl">${nd.has('paradas') ? `<li><b>${nd.get('paradas')} PF</b> Número y PK de cada parada: la lista de Dalux no los trae.</li>` : ''}${Object.entries(rut).sort((x, y) => y[1] - x[1]).map(([t, n]) => `<li><b>${n} PF</b> ${esc(t)}</li>`).join('')}</ul></details>
+  <details id="d2"><summary>Lo que no se pudo comprobar</summary><ul class="okl">${nd.has('paradas') ? `<li><b>${nd.get('paradas')} PF</b> Número y PK de cada parada: el archivo no los trae.</li>` : ''}${Object.entries(rut).sort((x, y) => y[1] - x[1]).map(([t, n]) => `<li><b>${n} PF</b> ${esc(t)}</li>`).join('')}</ul></details>
   ${no.length ? `<details id="d3"><summary>PF de ese rango que no están cargados</summary><p>${no.map(([p, q]) => p === q ? p : p + ' a ' + q).join(', ')}</p></details>` : ''}`;
   abierto.forEach(i => $(i) && ($(i).open = true));
 }
@@ -166,7 +178,7 @@ $('loX').addEventListener('change', () => { const f = $('loX').files[0]; if (f) 
 $('loL').onclick = () => { const v = $('loT').value; v.trim() ? lee(null, v) : est('Pega primero las filas, con sus títulos.'); };
 const za = $('loZ'); for (const ev of ['dragover', 'drop']) za.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' && e.dataTransfer.files[0]) lee(e.dataTransfer.files[0]); });
 function elige() { const F = H[hi].F; fi = Math.max(0, encabezado(F)); mapear(); }
-function mapear() { const F = H[hi].F, us = new Set(); mapa = Array.from({ length: Math.max(...F.map(f => f.length)) }, (_, j) => { const h = norm(F[fi][j]), k = h in mem ? mem[h] : adivina(F[fi][j] ?? ''); if (!k || (us.has(k) && k !== 'plano')) return ''; us.add(k); return k; }); }
+function mapear() { const F = H[hi].F, us = new Set(), c35 = F[fi].some(h => /^3\.5\b/.test(norm(h))); mapa = Array.from({ length: Math.max(...F.map(f => f.length)) }, (_, j) => { const h = norm(F[fi][j]), k = h in mem ? mem[h] : adivina(F[fi][j] ?? '').replace(/^m_inst$/, c35 && !/^3\.5\b/.test(h) ? 'm_nota' : 'm_inst'); if (!k || (us.has(k) && k !== 'plano')) return ''; us.add(k); return k; }); }
 // lo único que la página no puede resolver sola
 function duda() {
   const F = H[hi].F, T = F[fi].map(norm), k = new Set(mapa); if (!k.has('pf')) return 'No encontré la columna con el N° de PF. Indícala abajo.'; if (!k.has('labor')) return 'No encontré la columna Labor. Agrégala en Dalux o indícala abajo.';
@@ -185,7 +197,7 @@ $('loM').addEventListener('change', e => { const q = e.target; if (q.id === 'loH
 $('loM').addEventListener('click', e => { if (e.target.id === 'loG') { H[hi].F[fi].forEach((h, j) => { if (/GUIA|RECEP/.test(norm(h))) mem[norm(h)] = mapa[j]; }); PF.ajuste.pon('columnas', { mapa: mem }); cargar(); } });
 async function cargar() {
   if (!PF.listo()) { est('Esperando tus datos guardados…'); for (let i = 0; i < 50 && !PF.listo(); i++) await new Promise(r => setTimeout(r, 400)); if (!PF.listo()) return est('No se pudieron abrir tus datos guardados. Vuelve a abrir la página.'); }
-  const k = mapa.filter(Boolean), dup = k.find((x, i) => x !== 'plano' && k.indexOf(x) !== i); if (dup) return est(`Dos columnas apuntan a "${OPC.find(o => o[0] === dup)[1]}". Deja una.`);
+  const k = mapa.filter(Boolean), dup = k.find((x, i) => x !== 'plano' && x !== 'm_inst' && k.indexOf(x) !== i); if (dup) return est(`Dos columnas apuntan a "${OPC.find(o => o[0] === dup)[1]}". Deja una.`);
   if (!k.includes('pf') || !k.includes('labor')) return est('Indica qué columnas traen el N° de PF y la labor.');
   const { pfs, av } = armar(H[hi].F, fi, mapa); if (!pfs.length) return est('No encontré números de PF en esa columna.');
   const V = Object.fromEntries(PF.todos().map(p => [nPF(p.pf), p])), J = pfs.map(p => une(V[p.pf], p)), nv = pfs.filter(p => !V[p.pf]).length, dentro = new Set(J.map(p => p.pf));

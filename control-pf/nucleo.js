@@ -15,7 +15,7 @@ const GRUPOS = [
     ['p_tot', 'TOTAL (helicoidales)', 'n'], ['p_items', 'Ítems 2.0 a 2.9 en SI', 's', SN]]],
   ['Control de malla', [['m_ap', 'Lleva malla', 's', SN], ['m_tipo', 'Tipo de malla', 't'], ['m_m2', 'm² de malla', 'n'],
     ['m_inst', 'Instalación', 's', ['Gradiente a gradiente', 'Hasta piso', 'Acodamiento / acodamiento']],
-    ...[0, 1, 2, 3, 4, 5].map(i => ['m_3' + i, 'Ítem 3.' + i, 's', SN])]],
+    ...[0, 1, 2, 3, 4].map(i => ['m_3' + i, 'Ítem 3.' + i, 's', SN])]], // el 3.5 de Dalux es la instalación
   ['Shotcrete sobre malla', [['s_ap', 'Aplica sobre malla', 's', SN], ['s_guia', 'N° de guía', 't', 0, 'Guía'], ['s_esp', 'Espesor mm', 'n', 0, 'Guía'],
     ['s_rec', 'm³ recepcionados', 'n', 0, 'Guía'], ['s_proy', 'm³ proyectados', 'n', 0, 'Guía'], ['s_fib', 'Con fibra', 's', SN, 'Guía'], ['s_sec', 'Cobertura', 't']]],
 ];
@@ -91,7 +91,7 @@ function vigentes(tabla, f) {
       if (con.length) L = [con[0]]; else { L = L.filter(v => !v.rige); const vi = L.filter(v => v.visto && (!f || v.visto <= f)).sort((x, y) => y.visto - x.visto); if (vi.length) L = [vi[0]]; } }
     L.forEach(v => v.rs.forEach(r => si.add(r)));
   }
-  return tabla.filter(r => si.has(r));
+  return tabla.filter(r => si.has(r) && !(fecha(r.fin) && f >= fecha(r.fin)));
 }
 function candidatas(pf, tabla) { return posibles(pf, vigentes(tabla, fechaRige(pf))); }
 function posibles(pf, tabla) {
@@ -101,9 +101,46 @@ function posibles(pf, tabla) {
   const del = c.filter(r => planoBase(r.plano) === planoBase(pf.plano));
   return !vacio(pf.plano) && del.length ? del : c;
 }
+// Paradas del PF anterior y de este en una sola lista, con el salto de número y de PK entre una y otra. No completa nada: solo muestra lo anotado
+function seguidas(pf, prev) {
+  const de = (p, q) => (p?.paradas || []).map((x, i) => ({ q, pf: nPF(p.pf), n: String(x.n ?? '').trim(), k: mm(x.pk), pk: x.pk, b: x.b, cant: pernos(x.b)?.length || 0, fr: esFrente(p), i })).sort((a, b) => /^\d+$/.test(a.n) && /^\d+$/.test(b.n) ? a.n - b.n : a.i - b.i);
+  const A = de(prev, 'a'), C = de(pf, 'c'), T = [...A, ...C];
+  T.forEach((x, i) => { const y = T[i - 1]; if (!y) return; x.une = y.q !== x.q;
+    const s = pf.dir === 'PK menor' ? -1 : 1; if (x.fr || y.fr) { x.libre = 1; return; }
+    x.dn = /^\d+$/.test(x.n) && /^\d+$/.test(y.n) ? x.n - y.n : null; x.dk = x.k >= 0 && y.k >= 0 && x.k != null && y.k != null ? Math.abs(x.k - y.k) : null; x.okN = x.dn === 1; x.okK = x.dk === PASO;
+    x.vuelve = x.dk > 0 && (x.k - y.k) * s < 0; if (x.vuelve) x.okK = false; });
+  const J = T.filter((x, i) => i), malas = J.filter(x => (x.dn != null && !x.okN) || (x.dk != null && !x.okK)), sinDato = J.filter(x => !x.libre && (x.dn == null || x.dk == null));
+  return { T, A: A.length, C: C.length, malas: malas.length, sinDato: sinDato.length };
+}
+// Hacia dónde avanza la labor según sus propias filas: Dalux numera de a uno hacia adelante, así que si el PK baja mientras el número sube, avanza a PK menor
+const numeros = p => (p?.paradas || []).map((x, i) => ({ i, n: /^\d+$/.test(String(x.n ?? '').trim()) ? +x.n : null, k: mm(x.pk) }));
+const esFrente = p => p?.tipo === 'Término de labor' || (mm(p?.pkIni) != null && mm(p?.pkIni) === mm(p?.pkFin));
+// Último avance que se cierra como frente: una sola parada escrita FRENTE o TÉRMINO y menos de 1,2 m, donde no cabe otra fila (Rodrigo, 25-12-2026)
+const cierre = p => { const a = mm(p?.pkIni), b = mm(p?.pkFin); return p?.paradas?.length === 1 && /FRENTE|TERMINO/.test(norm(p.paradas[0].n)) && a != null && b != null && Math.abs(b - a) < PASO; };
+function sentido(p) {
+  const L = numeros(p); if (L.length < 2 || esFrente(p) || L.some(x => x.n == null || !(x.k >= 0))) return '';
+  L.sort((a, b) => a.n - b.n); const s = L.slice(1).map((x, i) => Math.sign(x.k - L[i].k));
+  return s.every(x => x > 0) ? 'PK mayor' : s.every(x => x < 0) ? 'PK menor' : '';
+}
 function filaDe(pf, tabla) {
   const c = candidatas(pf, tabla), s = nSec(pf.sec);
   return c.find(r => r.sec && nSec(r.sec) === s) || (c.length === 1 && c[0].sec ? c[0] : null);
+}
+// Sección que calza cuando el Excel no la trae: se descarta por labor, PK, plano y pernos por fila. Solo se muestra como cálculo, nunca se guarda en el PF
+function deducida(pf, tabla) {
+  const Q = ((mm(pf.p_t1) || 0) + (mm(pf.p_t2) || 0) + (mm(pf.p_ft) || 0)) / 1000, k = pf.paradas?.length || 0, fb = mm(pf.p_ft) > 0; let C = candidatas(pf, tabla).filter(r => r.sec);
+  if (C.some(r => r.fibra)) C = C.filter(r => r.fibra ? fb && k && mm(pf.p_ft) === 6000 * k : !fb); // fibra en solo parte de las filas: hay dos secciones, no se elige
+  const N = [...new Set(C.map(r => nSec(r.sec)))]; if (N.length > 1 && Q && k) C = C.filter(r => +r.n && Q === r.n * k);
+  return C.length && C.every(r => nSec(r.sec) === nSec(C[0].sec)) ? C.find(r => r.conf !== 'r') || C[0] : null;
+}
+// Lo que tendría un dato que el Excel no trae: del plano (p) o de una suma (s)
+function calculado(pf, k, tabla) {
+  if (!vacio(pf?.[k]) || !pf?.sin?.includes(k)) return null;
+  if (k === 'p_tot') { const a = mm(pf.p_t1), b = mm(pf.p_t2); return a == null && b == null || a !== a || b !== b ? null : { v: fmt((a || 0) + (b || 0), 0), de: 'suma' }; }
+  if (!['sec', 'p_l1', 'p_l2', 'm_tipo'].includes(k)) return null;
+  const f = vacio(pf.sec) ? deducida(pf, tabla) : filaDe(pf, tabla); if (!f) return null;
+  const v = k === 'sec' ? f.sec : k === 'p_l1' ? f.l1 : k === 'p_l2' ? (f.l2 || (f.l1 && f.fibra ? 'No aplica' : '')) : f.malla && pf.m_ap !== 'NO' ? 'MFI 3500-100' : '';
+  return v ? { v, de: f.conf === 'r' ? 'plano, por verificar' : 'plano' } : null;
 }
 const MALLAS = { G: 'Gradiente a gradiente', P: 'Hasta piso', A: 'Acodamiento / acodamiento' };
 
@@ -142,7 +179,8 @@ function revisar(pf, prev, next, tabla, hoy = new Date()) {
   // Etapa 1. PK
   const a = mm(pf.pkIni), b = mm(pf.pkFin);
   if (a != null && b != null && a === a && b === b) {
-    if (term) a === b ? ok(1, 'PK de término', `Inicial y final iguales: ${fmt(a)}.`) : (mal.pkIni = mal.pkFin = 1, obs(1, 'PK de término', `En término de labor el PK inicial y el final deben ser iguales; hay ${fmt(Math.abs(b - a))} m entre ellos.`));
+    if (term && cierre(pf)) ok(1, 'Cierre de frente', `La parada dice "${pf.paradas[0].n}" y en ${fmt(Math.abs(b - a))} m no cabe otra fila de pernos. Los PK distintos están bien.`);
+    else if (term) a === b ? ok(1, 'PK de término', `Inicial y final iguales: ${fmt(a)}.`) : (mal.pkIni = mal.pkFin = 1, obs(1, 'PK de término', `En término de labor el PK inicial y el final deben ser iguales; hay ${fmt(Math.abs(b - a))} m entre ellos.`));
     else if (a > b) { mal.pkIni = mal.pkFin = 1; obs(1, 'Orden de los PK', `Van de menor a mayor: ${fmt(a)} es mayor que ${fmt(b)}.`); }
     else if (a === b) { mal.pkFin = 1; obs(1, 'Orden de los PK', 'PK inicial y final iguales en un avance. Si es término de labor, cambia el tipo.'); }
     else { ok(1, 'Orden de los PK', `Tramo de ${fmt(b - a)} m.`); if (b - a > 6000) ver(1, 'Largo del tramo', `${fmt(b - a)} m es un avance más largo que lo habitual. Puede ser un PK mal digitado.`); }
@@ -174,8 +212,8 @@ function revisar(pf, prev, next, tabla, hoy = new Date()) {
   const fr = fechaRige(pf), vig = vigentes(tabla, fr), cual = fx ? 'la fecha de ejecución' : f ? 'la fecha del PF' : fecha(pf.creada) ? `la fecha en que se creó (${pf.creada})` : 'hoy';
   const todas = tabla.filter(r => calza(r.labor, pf.labor)), cand = candidatas(pf, tabla), fila = filaDe(pf, tabla), S = nSec(pf.sec);
   const duro = r => r && r.conf !== 'r', corto = p => String(p).replace(/^.*?-(\d{6}-205MI-)/, '$1');
-  // filas de otras versiones del mismo plano, para reconocer un PF hecho con una versión anterior
-  const otras = posibles(pf, todas.filter(r => !vig.includes(r) && (!cand.length || cand.some(c => planoBase(c.plano) === planoBase(r.plano)))));
+  // filas de versiones anteriores del mismo plano (una posterior a la fecha no explica nada), para reconocer un PF hecho con una versión anterior
+  const otras = posibles(pf, todas.filter(r => !vig.includes(r) && !(fr && fecha(r.rige) > fr) && (!cand.length || cand.some(c => planoBase(c.plano) === planoBase(r.plano)))));
   const desde = r => r?.rige ? `rige desde el ${r.rige}` : r?.visto ? `vigente al ${r.visto}` : 'sin fecha registrada';
   const pregunta = r => `Según ${cual} corresponde la ${corto(r.plano)} (${desde(r)}). Si se ejecutó antes, anota la fecha de ejecución.`;
   if (vacio(pf.plano)) { // el plano se agrega al final, cuando el PF va a firma
@@ -187,12 +225,16 @@ function revisar(pf, prev, next, tabla, hoy = new Date()) {
     const mism = tabla.filter(r => r.plano && planoBase(r.plano) === planoBase(pf.plano)), aqui = mism.filter(r => calza(r.labor, pf.labor)), hoyR = aqui.filter(r => vig.includes(r));
     if (!mism.length) ver(2, 'Plano', `${pf.plano} no está en la tabla de planos. Confírmalo en Box.`);
     else if (!aqui.length) {
-      if (todas.some(r => r.plano)) { mal.plano = 1; obs(2, 'Plano', `${pf.plano} no incluye ${pf.labor} según la tabla. Corresponde ${[...new Set(todas.filter(r => r.plano && vig.includes(r)).map(r => r.plano))].join(' o ') || 'otro plano'}.`); }
+      if (cerrado(pf)) rut(2, 'Plano', `Declara ${pf.plano}. Hoy la tabla pone ${pf.labor} en otro plano; al firmarse pudo regir este.`);
+      else if (todas.some(r => r.plano)) { mal.plano = 1; obs(2, 'Plano', `${pf.plano} no incluye ${pf.labor} según la tabla. Corresponde ${[...new Set(todas.filter(r => r.plano && vig.includes(r)).map(r => r.plano))].join(' o ') || 'otro plano'}.`); }
       else rut(2, 'Plano', `La tabla no registra ${pf.labor} en ${pf.plano}. ${todas[0]?.nota || 'Confírmalo en el plano.'}`);
-    } else if (!hoyR.length) ver(2, 'Versión del plano', `La tabla no tiene una versión de ${corto(pf.plano)} para ${cual}. La más antigua ${desde(aqui.filter(r => r.rige).sort((x, y) => fecha(x.rige) - fecha(y.rige))[0])}.`);
+    } else if (!hoyR.length && !fx && !f && aqui.some(r => r.fin && +fecha(r.fin) === +fecha(pf.creada))) rut(2, 'Plano', `Declara ${corto(pf.plano)}. Se creó el mismo día en que empezó a regir el plano nuevo, así que puede ir con el anterior.`);
+    else if (!hoyR.length && aqui.some(r => r.fin)) ver(2, 'Plano', `Declara ${corto(pf.plano)}, que se usó en ${pf.labor} hasta el ${aqui.find(r => r.fin).fin}. Según ${cual} corresponde ${[...new Set(cand.map(r => corto(r.plano)))].join(' o ')}. Si se ejecutó antes, anota la fecha de ejecución.`);
+    else if (!hoyR.length && mism.some(r => vig.includes(r))) ver(2, 'Plano', `La ${corto(mism.find(r => vig.includes(r)).plano)}, que regía para ${cual}, no incluye ${pf.labor}. Puede estar pendiente en el plano: confírmalo.`);
+    else if (!hoyR.length) ver(2, 'Versión del plano', `La tabla no tiene una versión de ${corto(pf.plano)} para ${cual}. La más antigua ${desde(aqui.filter(r => r.rige).sort((x, y) => fecha(x.rige) - fecha(y.rige))[0])}.`);
     else {
       const v = planoVer(pf.plano), vs = [...new Set(hoyR.map(r => planoVer(r.plano)))], vt = Math.max(...vs.map(x => x ?? -1)), rg = hoyR.find(r => planoVer(r.plano) === v) || hoyR[0];
-      if (v == null) ver(2, 'Versión del plano', `${pf.plano} no indica versión.${vt >= 0 ? ` Para ${cual} corresponde la _${vt}.` : ' Confírmala en Box.'}`);
+      if (v == null) (cerrado(pf) ? rut : ver)(2, 'Versión del plano', `${pf.plano} no indica versión.${vt >= 0 ? ` Para ${cual} corresponde la _${vt}.` : ' Confírmala en Box.'}`);
       else if (vt < 0) rut(2, 'Versión del plano', `La tabla no registra el número de versión de este plano. Confirma la _${v} en Box.`);
       else if (vs.includes(v)) vs.length > 1 ? rut(2, 'Versión del plano', `Declara la _${v}. Falta la fecha en que cambió la versión anterior para saber cuál regía.`) : ok(2, 'Versión del plano', `_${v}, ${desde(rg)}.`);
       else if (v < vt) fx ? (mal.plano = 1, obs(2, 'Versión del plano', `Declara la _${v} y en la fecha de ejecución ya regía la _${vt} (${desde(rg)}).`)) : ver(2, 'Versión del plano', `Declara la _${v}. ${pregunta(rg)}`);
@@ -243,7 +285,11 @@ function revisar(pf, prev, next, tabla, hoy = new Date()) {
     if (vacio(fb)) falta(p + '_fib', e, 'Fibra', 'Falta indicar si lleva fibra.'); else if (!vacio(xf)) fb === xf ? ok(e, 'Fibra', `${fb}, igual que la guía.`) : (mal[p + '_fib'] = 1, obs(e, 'Fibra', `PF ${fb}, guía ${xf}.`));
     const r = mm(pf[p + '_rec']), q = mm(pf[p + '_proy']);
     if (r != null && q > r) ver(e, 'm³ proyectados', `${fmt(q, 0)} m³ proyectados es más que los ${fmt(r, 0)} recepcionados.`);
-    if (p === 's' && fila && true) if (!vacio(pf.s_esp)) conPlano(e, 's_esp', 'Espesor según plano', mm(pf.s_esp), 'esp', ' mm');
+    if (p === 's' && fila && !vacio(pf.s_esp)) {
+      const c2 = mm(fila.capa), c1 = c2 == null ? null : mm(fila.esp) - c2, x = mm(pf.s_esp), y = mm(pf.r_esp); // el plano reparte el espesor en dos capas
+      if (c2 != null && x === c2) pf.r_ap === 'SI' && y === c1 ? ok(e, 'Espesor según plano', `${fmt(c1, 0)} mm sobre roca y ${fmt(c2, 0)} mm sobre malla, como pide la sección ${fila.sec}.`) : ver(e, 'Espesor según plano', `${fmt(c2, 0)} mm sobre malla es la segunda capa. Confirma que la primera, de ${fmt(c1, 0)} mm, esté en shotcrete sobre roca.`);
+      else conPlano(e, 's_esp', 'Espesor según plano', mm(pf.s_esp), 'esp', ' mm');
+    }
   };
   shot(3, 'r', 'Shotcrete sobre roca');
 
@@ -270,19 +316,21 @@ function revisar(pf, prev, next, tabla, hoy = new Date()) {
   else if (t1 == null || t2 == null) ver(4, 'TOTAL', 'Falta el total de perno 1 o de perno 2 para sumar.');
   const mp = P.map(() => ({}));
   // Sin el detalle de paradas (lista de Dalux) se comprueba que los pernos alcancen para paradas completas
-  if (!P.length && sin('paradas') && !sin('p_t1')) {
+  const cnt = P.length; // con las filas a la vista se sabe cuántas son; sin ellas se estima por el largo del tramo
+  if ((cnt ? sin('p_b') && P.every(p => vacio(p.b)) : sin('paradas')) && !sin('p_t1')) {
     const h1 = t1 || 0, h2 = mm(pf.p_t2) || 0, fb = mm(pf.p_ft) || 0, Q = (h1 + h2 + fb) / 1000, d = [h1 && fmt(h1, 0) + ' de largo 1', h2 && fmt(h2, 0) + ' de largo 2', fb && fmt(fb, 0) + ' de fibra'].filter(Boolean).join(' y ');
     const ns = L => [...new Set(L.filter(r => !S || !r.sec || nSec(r.sec) === S).map(r => +r.n).filter(Boolean))], N = ns(cand), la = a != null && b != null ? b - a : null, c0 = la == null ? 0 : Math.floor(la / PASO);
-    const cabe = n => term ? Q === n : Q % n === 0 && (la == null || Q / n === c0 || Q / n === c0 + 1), si = N.find(cabe), mu = N.find(n => Q % n === 0);
+    const cabe = n => term ? Q === n : cnt ? Q === n * cnt : Q % n === 0 && (la == null || Q / n === c0 || Q / n === c0 + 1), si = N.find(cabe), mu = N.find(n => Q % n === 0);
     if (!Q) falta('p_t1', 4, 'Total de pernos', 'No tiene pernos anotados.');
     else if (!N.length) rut(4, 'Pernos por parada', `Son ${Q} pernos. La tabla de planos no trae cuántos van por parada en esta labor.`);
     else if (si) ok(4, 'Pernos por parada', term ? `${Q} pernos de frente.` : `${Q} pernos: ${Q / si} paradas de ${si}.`);
     else if (term) ver(4, 'Pernos de frente', `Tiene ${Q} y el plano pide ${N.join(' o ')}.`);
+    else if (cnt) ver(4, 'Pernos por parada', `Tiene ${Q} pernos (${d}) en ${cnt} ${cnt === 1 ? 'fila' : 'filas'}${Q % cnt ? '' : `, ${Q / cnt} por fila`}. El plano pide ${N.map(n => n * cnt).join(' o ')}: ${N.join(' o ')} por fila.${N.some(n => Q % n === 0 && Q / n > cnt) ? ` Alcanza para ${N.map(n => Q / n).find(x => x > cnt && x % 1 === 0)} filas: puede faltar anotar una.` : ''}${ns(otras).some(cabe) ? ' Sí calza con otra versión del plano.' : ''}`);
     else if (mu) ver(4, 'Pernos por parada', `${Q} pernos son ${Q / mu} paradas de ${mu}, pero en ${fmt(la)} m caben ${c0} o ${c0 + 1}.`);
     else ver(4, 'Pernos por parada', `Tiene ${Q} pernos (${d}) y no alcanza para paradas completas de ${N.join(' o ')}.${ns(otras).some(cabe) ? ' Sí calza con otra versión del plano.' : ''}`);
     if (!h1 && h2) ver(4, 'Largo 1 y Largo 2', `Largo 1 está en 0 y los ${fmt(h2, 0)} helicoidales quedaron en Largo 2. Lo normal es partir por Largo 1.`);
   }
-  if (!P.length) falta('paradas', 4, 'Detalle de pernos', 'Está vacío.' + (tot ? ` Declara un total de ${fmt(tot, 0)}.` : ''));
+  if (!P.length) falta('paradas', 4, 'Detalle de pernos', 'Está vacío.' + (cuadra(pf, prev, next)?.E.length ? ` Corresponde ${cuadra(pf, prev, next).E.map(fFila).join('; ')}.` : '') + (tot ? ` Declara un total de ${fmt(tot, 0)}.` : ''));
   else {
     let suma = 0, leido = true;
     P.forEach((p, i) => {
@@ -306,38 +354,49 @@ function revisar(pf, prev, next, tabla, hoy = new Date()) {
       mala.forEach(p => mp[P.indexOf(p)].o = 1);
       mala.length ? obs(4, 'Observación obligatoria', `Parada ${mala.map(p => p.n || '?').join(', ')}: debe decir "${OBS_I}".`) : ok(4, 'Observación obligatoria', 'Está en todas las paradas.');
     }
-    // Numeración y PK
-    const N = P.map(p => /^\d+$/.test(String(p.n ?? '').trim()) ? +p.n : null), K = P.map(p => mm(p.pk));
-    if (N.includes(null)) ver(4, 'Numeración', `Hay una parada sin número correlativo ("${P[N.indexOf(null)].n ?? ''}").`);
-    const pv = ((sigue && prev.paradas) || []).map(p => ({ n: +p.n, k: mm(p.pk) })).filter(p => p.n > 0);
-    const seg = N.every((n, i) => n != null && (!i || n === N[i - 1] + 1));
-    if (!N.includes(null)) {
-      if (!seg) { N.forEach((n, i) => { if (i && n !== N[i - 1] + 1) mp[i].n = 1; }); obs(4, 'Numeración', `No es correlativa: ${N.join(', ')}.`); }
-      if (menor) ver(4, 'Numeración con el anterior', `La labor avanza hacia PK menor. Confirma a mano que ${N.join(', ')} siga al ${pPF || 'PF anterior'}${pv.length ? ` (${pv.map(p => p.n).join(', ')})` : ''}.`);
-      else if (pv.length) { const u = Math.max(...pv.map(p => p.n)), d = `El ${pPF} terminó en la parada ${u}`;
-        N[0] === u + 1 ? seg && ok(4, 'Numeración', `${d}; este sigue con ${N.join(', ')}.`) : (mp[0].n = 1, obs(4, 'Numeración', `${d}. Este debe partir en ${u + 1}, no en ${N[0]}.`)); }
-      else if (prev) rut(4, 'Numeración', `Faltan las paradas del ${pPF} para comparar.`);
+    // Numeración y PK. Las filas se siguen por su número: hacia PK menor el número también sube y el PK baja
+    const L = numeros(pf), con = L.every(x => x.n != null), sg = menor ? -1 : 1, q = x => 'Parada ' + (P[x.i].n || x.i + 1);
+    if (con) L.sort((x, y) => x.n - y.n);
+    const N = L.map(x => x.n), lados = p => { const F = numeros(p).filter(x => x.n > 0 && x.k >= 0 && x.k != null); return !esFrente(p) && F.length ? F : null; }, pv = sigue && lados(prev), nx = lados(next);
+    const cua = !term && con && L.length ? cuadra(pf, prev, next) : null, dirMal = cua && sentido(pf) && sentido(pf) !== (pf.dir || 'PK mayor');
+    if (dirMal) ver(4, 'Sentido de avance', `Los números suben y el PK ${menor ? 'también sube' : 'baja'}: eso es avanzar hacia ${menor ? 'PK mayor' : 'PK menor'}. Revisa "Avanza hacia".`);
+    if (cua) { // cada fila anotada contra la que corresponde según el avance
+      const dice = `${cua.E.length === 1 ? 'Corresponde 1 fila' : `Corresponden ${cua.E.length} filas`}: ${cua.E.map(fFila).join('; ')}.`;
+      for (const x of cua.X) { if (x.ok) continue; if (x.f) { if (x.mn || !x.e) mp[x.f.i].n = 1; if (x.mk || !x.e) mp[x.f.i].pk = 1; } obs(4, x.e ? `Fila ${x.f?.t || x.e.n}` : 'Fila de más', x.d); }
+      if (!cua.malas) ok(4, 'Filas de pernos', `${dice} Lo anotado está correcto.`);
+      if (cua.extra.length) ver(4, `Fila de más en el ${pPF}`, `El ${pPF} termina en ${fmt(cua.pe)} y anota ${cua.extra.length === 1 ? 'la fila' : 'las filas'} ${cua.extra.map(fFila).join(' y ')}, fuera de su avance. ${cua.malas ? 'Míralo antes de corregir este PF.' : cua.X.some(x => x.f && cua.extra.some(z => z.k === x.f.k)) ? `Esa fila es de este PF, que la tiene bien. Lo que sobra está en el ${pPF}.` : 'Este PF siguió desde ahí.'}`);
+      if (cua.salto) ver(4, `Fila que falta en el ${pPF}`, `Entre la última fila del ${pPF} y el inicio de este PF cabe otra en ${fPk(cua.salto)} y no está anotada.`);
+      if (cua.base.de === 'propia') rut(4, 'Numeración', prev && !esFrente(prev) ? (sigue ? `Faltan las paradas del ${pPF} para comparar.` : `El ${pPF} no toca a este PF, así que no se compara la numeración.`) : `Parte en ${N[0]} sin PF anterior cargado.`);
+      if (nx && cua.sig && cua.base.de !== 'next' && !cua.malas) { const z = nx.reduce((m, x) => x.n < m.n ? x : m); z.n === cua.sig.n ? ok(4, 'Numeración', `Calza con la ${z.n} del PF-${nPF(next.pf)}.`) : obs(4, 'Numeración', `Termina en ${N.at(-1)} y el PF-${nPF(next.pf)} parte en ${z.n}.`); }
+    } else {
+    if (!con && !term) ver(4, 'Numeración', `Hay una parada sin número correlativo ("${P[L.find(x => x.n == null).i].n ?? ''}").`);
+    if (con && !term) {
+      const seg = N.every((n, i) => !i || n === N[i - 1] + 1);
+      if (!seg) { L.forEach((x, i) => { if (i && x.n !== N[i - 1] + 1) mp[x.i].n = 1; }); obs(4, 'Numeración', `No es correlativa: ${N.join(', ')}.`); }
+      if (pv) { const u = Math.max(...pv.map(p => p.n)), d = `El ${pPF} terminó en la parada ${u}`;
+        N[0] === u + 1 ? seg && ok(4, 'Numeración', `${d}; este sigue con ${N.join(', ')}.`) : (mp[L[0].i].n = 1, obs(4, 'Numeración', `${d}. Este debe partir en ${u + 1}, no en ${N[0]}.`)); }
+      else if (prev && !esFrente(prev)) rut(4, 'Numeración', sigue ? `Faltan las paradas del ${pPF} para comparar.` : `El ${pPF} no toca a este PF, así que no se compara la numeración.`);
       else if (N[0] !== 1) rut(4, 'Numeración', `Parte en ${N[0]} sin PF anterior cargado.`);
-      const nx = (next?.paradas || []).map(p => +p.n).filter(n => n > 0);
-      if (!menor && nx.length) { const z = Math.min(...nx); N[N.length - 1] + 1 === z ? ok(4, 'Numeración', `Calza con la ${z} del PF-${nPF(next.pf)}.`) : (mp[P.length - 1].n = 1, obs(4, 'Numeración', `Termina en ${N[N.length - 1]} y el PF-${nPF(next.pf)} parte en ${z}.`)); }
+      if (nx) { const z = Math.min(...nx.map(p => p.n)); N.at(-1) + 1 === z ? ok(4, 'Numeración', `Calza con la ${z} del PF-${nPF(next.pf)}.`) : (mp[L.at(-1).i].n = 1, obs(4, 'Numeración', `Termina en ${N.at(-1)} y el PF-${nPF(next.pf)} parte en ${z}.`)); }
     }
-    K.forEach((k, i) => {
-      const q = 'Parada ' + (P[i].n || i + 1);
-      if (k == null) { mp[i].pk = 1; return obs(4, q, 'Falta el PK.'); }
-      if (k !== k) { mp[i].pk = 1; return obs(4, q, `PK mal escrito: "${P[i].pk}".`); }
-      if ((a != null && k < a) || (b != null && k > b)) { mp[i].pk = 1; obs(4, q, `PK ${fmt(k, 1)} queda fuera del tramo ${fmt(a) || '(vacío)'} a ${fmt(b) || '(vacío)'}.`); }
-      if (!term && i && K[i - 1] != null) { const d = k - K[i - 1]; if (d === d && d !== PASO) { mp[i].pk = 1; obs(4, q, d <= 0 ? `PK ${fmt(k, 1)} no sube respecto a la parada anterior.` : `Está a ${fmt(d)} m de la parada anterior; debe ser 1,2 m.`); } }
+    let raro = 0; const lee = x => x.k != null && x.k === x.k, malK = (x, d) => { mp[x.i].pk = 1; obs(4, q(x), d); };
+    L.forEach((x, i) => {
+      if (x.k == null) { raro = 1; return malK(x, 'Falta el PK.'); }
+      if (!lee(x)) { raro = 1; return malK(x, `PK mal escrito: "${P[x.i].pk}".`); }
+      const f = a != null && x.k < a ? a - x.k : b != null && x.k > b ? x.k - b : 0; // las paradas se anotan con un decimal: hasta 9 cm puede ser redondeo
+      if (f) { raro = 1; const d = `PK ${fmt(x.k, 1)} queda fuera del tramo ${fmt(a) || '(vacío)'} a ${fmt(b) || '(vacío)'}`; f < 100 ? ver(4, q(x), `${d} por ${fmt(f)} m. Puede ser el redondeo a un decimal: confírmalo.`) : malK(x, d + '.'); }
     });
-    const buenos = K.every(k => k != null && k === k);
-    if (buenos && a != null && b != null && K.every(k => k >= a && k <= b)) ok(4, 'Paradas dentro del tramo', `${fmt(K[0], 1)} a ${fmt(K[K.length - 1], 1)}.`);
-    else if (buenos && (a == null || b == null)) ver(4, 'Paradas dentro del tramo', 'Falta un PK del tramo para comprobarlo.');
-    if (buenos && !term) {
-      if (K.every((k, i) => !i || k - K[i - 1] === PASO) && K.length > 1) ok(4, 'Separación de paradas', 'Todas a 1,2 m.');
-      const con = (otro, nom, antes) => { const q = (otro?.paradas || []).map(p => mm(p.pk)).filter(k => k > 0); if (!q.length) return;
-        const [x, y, i] = antes ? [Math.max(...q), K[0], 0] : [K[K.length - 1], Math.min(...q), P.length - 1], d = y - x;
-        d === PASO ? ok(4, 'Separación con ' + nom, '1,2 m.') : (mp[i].pk = 1, obs(4, 'Separación con ' + nom, `Hay ${fmt(d)} m entre ${fmt(x, 1)} y ${fmt(y, 1)}; debe ser 1,2 m.`)); };
-      if (sigue) con(prev, 'el ' + pPF, !menor);
-      if (next) con(next, 'el PF-' + nPF(next.pf), menor);
+    const pasos = term || !con ? [] : L.slice(1).map((x, i) => [x, L[i]]).filter(([x, y]) => lee(x) && lee(y)).map(([x, y]) => [x, y, (x.k - y.k) * sg]);
+    if (pasos.length && pasos.every(([, , d]) => d === -PASO)) ver(4, 'Sentido de avance', `Los números suben y el PK ${menor ? 'también sube' : 'baja'}: eso es avanzar hacia ${menor ? 'PK mayor' : 'PK menor'}. Revisa "Avanza hacia".`);
+    else for (const [x, y, d] of pasos) if (d !== PASO) malK(x, d <= 0 ? `PK ${fmt(x.k, 1)} no ${menor ? 'baja' : 'sube'} respecto a la parada anterior, que está en ${fmt(y.k, 1)}.` : `Está a ${fmt(d)} m de la parada anterior; debe ser 1,2 m.`);
+    if (!raro && a != null && b != null) { const K = L.map(x => x.k); ok(4, 'Paradas dentro del tramo', `${fmt(Math.min(...K), 1)} a ${fmt(Math.max(...K), 1)}.`); }
+    else if (L.every(lee) && (a == null || b == null)) ver(4, 'Paradas dentro del tramo', 'Falta un PK del tramo para comprobarlo.');
+    if (!term && L.every(lee)) {
+      if (pasos.length && pasos.every(([, , d]) => d === PASO)) ok(4, 'Separación de paradas', 'Todas a 1,2 m.');
+      const une = (F, nom, antes) => { if (!F) return; const G = F.map(p => p.k), K = L.map(x => x.k), abajo = antes === !menor, x = abajo ? Math.max(...G) : Math.max(...K), y = abajo ? Math.min(...K) : Math.min(...G), d = y - x;
+        d === PASO ? ok(4, 'Separación con ' + nom, '1,2 m.') : (mp[L.find(z => z.k === (abajo ? y : x)).i].pk = 1, obs(4, 'Separación con ' + nom, `Hay ${fmt(d)} m entre ${fmt(x, 1)} y ${fmt(y, 1)}; debe ser 1,2 m.`)); };
+      une(pv, 'el ' + pPF, true); if (next) une(nx, 'el PF-' + nPF(next.pf), false);
+    }
     }
   }
   rut(4, 'prt de Control de Pernos', 'Revísalo a mano: las reglas lo piden, pero no explican qué comprobar.');
@@ -355,12 +414,14 @@ function revisar(pf, prev, next, tabla, hoy = new Date()) {
       else if (a < b ? da > db : da < db) ver(5, 'm² de malla', `Son ${pf.m_m2} en ${fmt(a, 0)} m de avance, y el ${pPF} tenía ${prev.m_m2} en ${fmt(b, 0)} m. Confirma lo instalado.`);
     }
     if (vacio(pf.m_inst)) falta('m_inst', 5, 'Instalación', 'Falta indicarla.');
+    else if (/^OTRO/.test(norm(pf.m_inst))) rut(5, 'Instalación', `Dice "${pf.m_inst}". Confírmalo en Dalux.`);
     else if (fila && fila.malla) { const d = `PF "${pf.m_inst}", sección ${fila.sec} pide "${MALLAS[fila.malla]}".`; pf.m_inst === MALLAS[fila.malla] ? ok(5, 'Instalación', `${pf.m_inst}, según la sección.`) : duro(fila) ? (mal.m_inst = 1, obs(5, 'Instalación', d)) : ver(5, 'Instalación', d + ' Dato por verificar en el plano.'); }
     else if (term && pf.m_inst === MALLAS.G) { mal.m_inst = 1; obs(5, 'Instalación', 'El término de labor exige malla hasta piso, no gradiente a gradiente.'); }
+    else if (prev && !vacio(prev.m_inst) && prev.tipo === pf.tipo && prev.m_inst !== pf.m_inst) ver(5, 'Instalación', `Dice "${pf.m_inst}" y el ${pPF} tiene "${prev.m_inst}". Confirma cuál pide el plano.`);
     else rut(5, 'Instalación', `Confirma "${pf.m_inst}" en el plano: la tabla no lo registra.`);
-    const dif = [0, 1, 2, 3, 4, 5].filter(i => prev && !vacio(prev['m_3' + i]) && prev['m_3' + i] !== pf['m_3' + i] && !(sin('m_3' + i) && vacio(pf['m_3' + i]))), nada = [0, 1, 2, 3, 4, 5].filter(i => vacio(pf['m_3' + i]));
+    const dif = [0, 1, 2, 3, 4].filter(i => prev && !vacio(prev['m_3' + i]) && prev['m_3' + i] !== pf['m_3' + i] && !(sin('m_3' + i) && vacio(pf['m_3' + i]))), nada = [0, 1, 2, 3, 4].filter(i => vacio(pf['m_3' + i]));
     if (dif.length) ver(5, 'Ítems de malla', `Distintos al ${pPF}: ${dif.map(i => '3.' + i).join(', ')}.`);
-    else if (nada.length) [0, 1, 2, 3, 4, 5].some(i => sin('m_3' + i)) ? falta('m_3' + [0, 1, 2, 3, 4, 5].find(i => sin('m_3' + i)), 5, 'Ítems de malla') : ver(5, 'Ítems de malla', `Sin marcar: ${nada.map(i => '3.' + i).join(', ')}.`);
+    else if (nada.length) [0, 1, 2, 3, 4].some(i => sin('m_3' + i)) ? falta('m_3' + [0, 1, 2, 3, 4].find(i => sin('m_3' + i)), 5, 'Ítems de malla') : ver(5, 'Ítems de malla', `Sin marcar: ${nada.map(i => '3.' + i).join(', ')}.`);
     else ok(5, 'Ítems de malla', 'Marcados' + (prev ? ` igual que en el ${pPF}.` : '.'));
   }
   shot(6, 's', 'Shotcrete sobre malla');
@@ -384,7 +445,7 @@ function clasifica(p, r) {
 // o: fecha, turno, paradas (cantidad), lev (PK del levantamiento nuevo), m2, guia, m3, esp, termino, sec, plano
 function crear(prev, o, next, tabla) {
   const avisos = [], menor = prev.dir === 'PK menor', pf = nuevo({ labor: prev.labor, dir: prev.dir || 'PK mayor', tipo: o.termino ? 'Término de labor' : 'Avance', fecha: o.fecha || '', turno: o.turno || '' });
-  for (const k of ['area', 'plano', 'sec', 'p_def', 'p_l1', 'p_l2', 'p_fib', 'p_fl', 'p_items', 'm_tipo', 'm_inst', 'm_30', 'm_31', 'm_32', 'm_33', 'm_34', 'm_35']) pf[k] = prev[k] ?? '';
+  for (const k of ['area', 'plano', 'sec', 'p_def', 'p_l1', 'p_l2', 'p_fib', 'p_fl', 'p_items', 'm_tipo', 'm_inst', 'm_30', 'm_31', 'm_32', 'm_33', 'm_34']) pf[k] = prev[k] ?? '';
   if (o.sec) pf.sec = o.sec; if (o.plano) pf.plano = o.plano;
   pf.p_def ||= 'SI'; pf.p_items ||= 'SI';
   // PK: solo empalme y levantamiento, nunca proyectado
@@ -401,15 +462,14 @@ function crear(prev, o, next, tabla) {
   if (fila) { if (fila.l1) pf.p_l1 = fila.l1; if (!I) pf.p_l2 = fila.l2 || 'No aplica'; if (fila.malla) pf.m_inst = MALLAS[fila.malla]; }
   if (I) Object.assign(pf, { p_l1: pf.p_l1 || '3,5', p_l2: 'No aplica', p_fib: 'SI', p_fl: '2,5' }); else pf.p_fib ||= 'NO';
   // Paradas
-  const pv = (prev.paradas || []).map(p => ({ n: +p.n, k: mm(p.pk), b: p.b })).filter(p => p.n > 0 && p.k > 0).sort((x, y) => x.k - y.k);
+  const fp = mm(menor ? prev.pkIni : prev.pkFin), pv0 = (prev.paradas || []).map(p => ({ n: +p.n, k: mm(p.pk), b: p.b })).filter(p => p.n > 0 && p.k > 0), pvD = pv0.filter(p => !(fp > 0) || (menor ? fp - p.k : p.k - fp) <= BORDE), pv = (pvD.length ? pvD : pv0).sort((x, y) => x.k - y.k);
   const u = pv.length && Math.max(...pv.map(p => p.n)), lim = mm(menor ? pf.pkIni : pf.pkFin);
   const pk = i => menor ? pv[0].k - PASO * i : pv[pv.length - 1].k + PASO * i;
   let c = +o.paradas || 0;
   if (!c && pv.length && lim > 0 && !o.termino) { while (c < 20 && (menor ? pk(c + 1) >= lim : pk(c + 1) <= lim)) c++; avisos.push(`Caben ${c} paradas en el tramo cada 1,2 m.`); }
   if (!c) avisos.push('Falta saber cuántas paradas lleva.');
-  const nb = +fila?.n || pernos(pv[pv.length - 1]?.b)?.length || 0, hoja = [];
+  const tp = ['p_t1', 'p_t2', 'p_ft'].reduce((s, k) => s + (mm(prev[k]) || 0), 0) / 1000, nb = +fila?.n || pernos(pv[pv.length - 1]?.b)?.length || (pv.length && !o.termino && !esFrente(prev) && tp % pv.length === 0 ? tp / pv.length : 0), hoja = [];
   for (let i = 1; i <= Math.min(c, 40); i++) hoja.push({ n: '', pk: pv.length && !o.termino ? fmt(pk(i), 1) : '', b: nb ? '1-' + nb : '', o: I ? OBS_I : '' });
-  if (menor) hoja.reverse();
   hoja.forEach((p, i) => { if (u) p.n = String(u + 1 + i); });
   if (c && !pv.length) avisos.push(`El PF-${nPF(prev.pf)} no trae sus paradas. Agrega a tu pedido cuál fue la última, por ejemplo: última parada 45 en 18,6.`);
   pf.paradas = hoja;
@@ -462,6 +522,50 @@ const ficha = (pf, conFuente = true) => {
   }
   return L.join('\n');
 };
+// Instalación de la malla: Dalux la escribe "Malla Gradiente / Gradiente"; aquí se guarda siempre igual
+function instala(v) {
+  const n = norm(v), G = (n.match(/GRAD/g) || []).length, A = (n.match(/ACOD/g) || []).length, P = (n.match(/PISO/g) || []).length;
+  if (n === 'OTRO') return 'Otro';
+  if (/\bCAV\b/.test(n)) return String(v).trim();
+  return P && !G && !A || /FRENTE COMPLETA/.test(n) ? MALLAS.P : G && !A && !P ? MALLAS.G : A && !G && !P ? MALLAS.A : G || A || P ? String(v).trim() : null;
+}
+// Formulario copiado tal cual desde Dalux (seleccionar todo, copiar). Lee título y valor, sin IA. q: r = roca, s = malla
+const DLX = [[/^PK ?\(? ?INICIAL ?\)?$/, 'pkIni'], [/^PK ?\(? ?FINAL ?\)?$/, 'pkFin'], [/^LABOR$/, 'labor'], [/^TURNO$/, 'turno'], [/^SECCION$/, 'sec'], [/^NIVEL$/, 'nivel'], [/^LARGO (DE )?AVANCE/, 'av'], [/^FECHA$/, 'fecha'],
+  [/PRIMERA CAPA|^CAPA SHOTCRETE SOBRE ROCA/, 'r_ap'], [/^CAPA SHOTCRETE SOBRE MALLA|^APLICA SOBRE MALLA/, 's_ap'], [/^(N[°º.]?|NUMERO) ?(DE )?GUIA ?2?$/, '*guia'], [/^ESPESOR/, '*esp'], [/^M(3|³) RECEP/, '*rec'], [/^M(3|³) PROY/, '*proy'], [/^(CON )?FIBRA$/, '*fib'],
+  [/^(TOTAL|CANTIDAD).*FIBRA/, 'p_ft'], [/^LARGO.*FIBRA/, 'p_fl'], [/^PERNOS? (DE )?FIBRA/, 'p_fib'], [/^TOTAL.*LARGO.*1/, 'p_t1'], [/^TOTAL.*LARGO.*2/, 'p_t2'], [/^LARGO.*PERNO.*1|^LARGO 1/, 'p_l1'], [/^LARGO.*PERNO.*2|^LARGO 2/, 'p_l2'], [/^TOTAL( DE)?( PERNOS)?$/, 'p_tot'],
+  [/^CONTROL DE MALLA$/, 'm_ap'], [/^TIPO DE MALLA/, 'm_tipo'], [/^CANTIDAD.*MALLA.*M(2|²)|^M(2|²).*MALLA/, 'm_m2'], [/^3\.5\b/, 'm_inst'], [/^3\.([0-4])\b/, 'm_3'], [/^4\.8\b/, 's_sec'], [/^PLANO$/, 'area'], [/^PLANO DE FORTIFICACION$/, 'plano'],
+  [/^PARADA$/, 'q_n'], [/^PK$/, 'q_pk'], [/^N[°º] ?(DE )?PERNOS?$/, 'q_b'], [/^OBSERVACION(ES)?$/, 'q_o'],
+  [/^(\d\.\d+ .*|INSTALACION DE MALLA|GUIA|ESTADO|NUMERO|FECHA CREADA|SUBSISTEMA|PUNTO DE RETENCION|FIRMA.*|DESCRIPCION.*|CONTROL .*|PLANO FORTIFICACION|UBICACION|SISTEMA|IMPRIMIR|MAS)$/, '']];
+function leerDalux(txt) {
+  const T = String(txt).split(/[\r\n\t]+/).map(x => x.trim()).filter(Boolean), tit = x => { const n = norm(x).replace(/\s*[:*]$/, ''); const d = DLX.find(([r]) => r.test(n)); return d ? { k: d[1] === 'm_3' ? 'm_3' + n[2] : d[1], n } : null; };
+  const out = [], raras = []; let p = null, q = 'r', par = null, fin = false, num = '';
+  const abre = () => { if (!p) { out.push(p = { paradas: [], pf: num, leidos: [] }); q = 'r'; par = null; } return p; };
+  for (let i = 0; i < T.length; i++) {
+    const m = /^PF\s*-?\s*(\d+)$/i.exec(T[i]); if (m) { if (m[1] !== num) { num = m[1]; if (p && p.leidos.length > 3) p = null; else if (p) p.pf = num; } fin = false; continue; }
+    const t = tit(T[i]); if (!t) continue;
+    if (/^CONTROL.*SOBRE MALLA|^CAPA SHOTCRETE SOBRE MALLA/.test(t.n)) q = 's'; if (/^CONTROL DE MALLA$/.test(t.n)) par = null;
+    if (/^RECEPCION DE FORTIFICACION|^FIRMA/.test(t.n)) fin = true;
+    if (fin || !t.k) continue;
+    const s = T[i + 1]; let v = s == null || tit(s) || /^PF\s*-?\s*\d+$/i.test(s) ? '' : s;
+    if (v) i++;
+    if (t.k.startsWith('q_')) { // observaciones de otras partes del formulario no son de una parada
+      const c = t.k.slice(2); if (c === 'n') abre().paradas.push(par = { n: v, pk: '', b: '', o: '' }); else if (par) { while (c === 'b' && /^[\d,\s]+$/.test(T[i + 1] || '') && /,\s*$/.test(v)) v += T[++i]; par[c] = v; if (c === 'o') par = null; } continue; }
+    const k = t.k[0] === '*' ? q + '_' + t.k.slice(1) : t.k, c = CAMPOS.find(c => c.k === k)?.f; abre();
+    if (p.leidos.includes(k) && !vacio(p[k])) continue;
+    let w = v; if (v && k === 'm_inst') w = instala(v) || v; else if (v && c?.[2] === 's') { w = c[3].find(o => norm(o) === norm(v)); if (!w) { raras.push(`${c[1]}: ${v}`); continue; } } else if (v && c?.[2] === 'n') w = v.replace(/\s*(mm|m²|m2|m³|m3|mts?|m)\.?$/i, ''); else if (k === 'fecha') w = v.replace(/[/.]/g, '-');
+    if (k === 'p_l1' || k === 'p_l2') w = w.replace(/\s*(mts?|m)\.?$/i, '');
+    if (v || !p.leidos.includes(k)) { p[k] = w; p.leidos.push(k); }
+  }
+  for (const x of out) x.leidos = [...new Set(x.leidos)];
+  return { pfs: out.filter(x => x.leidos.filter(k => !vacio(x[k])).length > 2 || x.paradas.length), raras };
+}
+// suma a un PF ya cargado lo leído del formulario. Lo que el formulario muestra vacío queda como vacío de verdad, pero no borra lo que ya había
+function completa(v, d) {
+  const o = { ...nuevo(), ...v }, dif = []; for (const k of d.leidos) { if (vacio(d[k])) continue; const n = CAMPOS.find(c => c.k === k)?.f[2] === 'n', ig = n ? mm(o[k]) === mm(d[k]) : norm(o[k]) === norm(d[k]); if (!vacio(o[k]) && !ig) dif.push([k, o[k], d[k]]); o[k] = d[k]; }
+  if (!vacio(d.pf)) o.pf = d.pf; if (d.paradas.length) o.paradas = d.paradas;
+  if (o.sin) { const s = new Set(d.leidos); if (d.paradas.length) ['paradas', 'p_b', 'p_o'].forEach(k => s.add(k)); o.sin = o.sin.filter(k => !s.has(k)); }
+  return { pf: o, dif };
+}
 function leer(txt) {
   const mapa = Object.fromEntries(CAMPOS.map(c => [norm(c.l), c])), out = [], raras = []; let pf = null;
   for (let ln of String(txt).split(/\r?\n/)) {
@@ -476,9 +580,61 @@ function leer(txt) {
   }
   return { pfs: out, raras };
 }
+// Filas de pernos que caen en el avance de un PF: parten 1,2 m después de la última del PF anterior y llegan hasta el PK donde termina el avance.
+// La que se pasa es la primera del PF siguiente (regla de Rodrigo, 25-12-2026; así están 9 de cada 10 PF completados).
+// Devuelve las que corresponden (E), lo anotado comparado una a una (X) y la próxima (sig). Hasta 10 cm del borde puede ir en cualquiera de los dos PF
+const BORDE = 100, fPk = k => fmt(k, k % 100 ? 0 : 1), fFila = x => `${x.n} en ${fPk(x.k)}`;
+function cuadra(pf, prev, next) {
+  if (!pf || esFrente(pf) || cierre(pf)) return null;
+  const s = (sentido(pf) || pf.dir) === 'PK menor' ? -1 : 1, a = mm(pf.pkIni), b = mm(pf.pkFin), v = x => x != null && x === x ? x : null, ini = v(s > 0 ? a : b), fin = v(s > 0 ? b : a);
+  const F = numeros(pf).map(x => ({ ...x, k: v(x.k) != null && x.k >= 0 ? x.k : null, pk: pf.paradas[x.i].pk, t: String(pf.paradas[x.i].n ?? '').trim() })), limpias = p => p && !esFrente(p) && !cierre(p) ? numeros(p).filter(x => x.n > 0 && x.k >= 0 && x.k != null).sort((x, y) => x.n - y.n) : [];
+  if (ini != null && fin != null && (fin - ini) * s <= 0) return null;
+  if (F.length > 1 && F.every(x => x.n != null)) F.sort((x, y) => x.n - y.n);
+  let base = null, extra = [], salto = null; const V = limpias(prev), W = limpias(next), pe = prev && v(mm(s > 0 ? prev.pkFin : prev.pkIni));
+  if (V.length && ini != null && pe != null && Math.abs(pe - ini) <= 500) {
+    const D = V.filter(x => (x.k - pe) * s <= BORDE); let u = D.at(-1); if (u) { extra = V.filter(x => x.n > u.n && (x.k - pe) * s > BORDE); const z = extra.at(-1);
+      if (z && F.length && F[0].n === z.n + 1 && F[0].k === z.k + s * PASO) u = z; // el PF anterior se quedó con una fila de este y este siguió desde ahí
+      base = { n: u.n, k: u.k, de: 'prev' }; }
+  }
+  const E = []; let sig = null;
+  if (!base && ini == null && fin != null && W.length && F.length) { for (let i = F.length; i > 0; i--) E.push({ n: W[0].n - i, k: W[0].k - s * PASO * i }); sig = { n: W[0].n, k: W[0].k }; base = { de: 'next' }; if (E[0].n < 1) return null; }
+  else {
+    if (!base) { const f = F.find(x => x.n != null && x.k != null); if (!f || ini == null) return null; let k = f.k - (f.i === F[0].i ? 0 : s * PASO * (f.n - F[0].n)); while ((k - ini) * s < 0) k += s * PASO; while ((k - s * PASO - ini) * s >= 0) k -= s * PASO; if (F[0].n == null) return null; base = { n: F[0].n - 1, k: k - s * PASO, de: 'propia' }; }
+    let k = base.k + s * PASO, n = base.n + 1; while ((ini - k) * s > BORDE) { salto = salto || k; k += s * PASO; }
+    if (fin == null) { if (!F.length) return null; for (let i = 0; i < F.length; i++, n++, k += s * PASO) E.push({ n, k }); }
+    else { for (; (fin - k) * s >= 0 && E.length < 60; n++, k += s * PASO) E.push({ n, k }); if (F.length > E.length && (k - fin) * s <= BORDE && (F.some(x => x.k === k) || (base.de === 'propia' && F.length === E.length + 1))) { E.push({ n, k }); n++; k += s * PASO; } else if (E.length && F.length === E.length - 1 && (fin - E.at(-1).k) * s <= BORDE && !F.some(x => x.k === E.at(-1).k)) { E.pop(); n--; k -= s * PASO; } }
+    sig = fin == null ? null : { n, k };
+  }
+  const ig = (e, f) => f.k != null && (f.k === e.k || Math.round(e.k / 100) * 100 === f.k), X = [], us = new Set(); let par;
+  if (F.length === E.length && (E.every((e, i) => e.n === F[i].n) || !E.some(e => F.some(f => ig(e, f))))) par = E.map((e, i) => [e, F[i]]);
+  else { const de = new Map(); for (const t of [(e, f) => ig(e, f) && f.n === e.n, ig, (e, f) => f.n === e.n && f.n != null, (e, f) => f.k != null && Math.abs(f.k - e.k) < PASO / 2]) for (const e of E) if (!de.has(e)) { const f = F.find(f => !us.has(f) && t(e, f)); if (f) { de.set(e, f); us.add(f); } }
+    const lib = F.filter(f => !us.has(f)); for (const e of E) if (!de.has(e) && lib.length && E.filter(z => !de.has(z)).length === lib.length) { const f = lib.shift(); de.set(e, f); us.add(f); }
+    par = E.map(e => [e, de.get(e) || null]); }
+  par.forEach(([, f]) => f && us.add(f));
+  if (F.length) for (const [e, f] of par) { const mn = f && f.n !== e.n, mk = f && !ig(e, f); X.push({ e, f, ok: !!f && !mn && !mk, mn, mk, d: !f ? `Falta anotar la fila ${fFila(e)}.` : mn && mk ? `Dice ${f.t || 'sin número'} en ${f.pk || 'vacío'} y debe ser ${fFila(e)}.` : mn ? `El número debe ser ${e.n}, no ${f.t || 'vacío'}. El PK ${fPk(e.k)} está bien.` : mk ? `El PK debe ser ${fPk(e.k)}, no ${f.pk || 'vacío'}.` : 'Correcta' }); }
+  for (const f of F) if (!us.has(f)) X.push({ e: null, f, ok: false, d: f.k != null && fin != null && (f.k - fin) * s > 0 ? `La fila ${f.t} en ${f.pk} sobra: el avance termina en ${fmt(fin)}, así que va en el PF siguiente.` : f.k != null && ini != null && (ini - f.k) * s > 0 ? `La fila ${f.t} en ${f.pk} sobra: queda antes de donde parte este avance, ${fmt(ini)}.` : `La fila ${f.t || 'sin número'} en ${f.pk || 'vacío'} sobra: no corresponde a ninguna fila de este avance.` });
+  return { s, ini, fin, av: ini != null && fin != null ? Math.abs(fin - ini) : null, base, E, X, sig, extra, salto, pe, malas: X.filter(x => !x.ok).length, hay: F.length };
+}
+// Con un solo PK, anotado en PK inicial, que es justo donde parte otro PF de la labor (q): ese PK es el final. Aquí se ubica el PF en su lugar real
+function corrido(pf, lista) {
+  const k = mm(pf.pkIni); if (k == null || k !== k || !vacio(pf.pkFin) || !lista) return null;
+  const T = numeros(pf).map(x => x.n).filter(x => x != null), Z = lista.filter(p => !p.parcial && nLab(p.labor) === nLab(pf.labor) && nPF(p.pf) !== nPF(pf.pf)).map(p => ({ p, a: mm(p.pkIni), b: mm(p.pkFin) })).filter(z => z.a != null && z.b != null && z.a < z.b);
+  const q = Z.find(z => z.a === k)?.p; if (!q || Z.some(z => z.b === k)) return null;
+  const Q = numeros(q).map(x => x.n).filter(x => x != null), dir = T.length && Q.length && Math.max(...T) < Math.min(...Q) ? 'PK mayor' : T.length && Q.length && Math.min(...T) > Math.max(...Q) ? 'PK menor' : q.dir || pf.dir;
+  const abajo = Z.filter(z => z.b < k && k - z.b <= 6000).sort((x, y) => y.b - x.b)[0]?.p || null;
+  return { q, pf: { ...pf, pkIni: '', pkFin: pf.pkIni, dir }, prev: dir === 'PK menor' ? q : abajo, next: dir === 'PK menor' ? abajo : q };
+}
+// Revisa un PF dentro de su lista. Si el PK está en el casillero cambiado, lo dice una vez y revisa lo demás como si estuviera en su lugar
+function revisarEn(pf, prev, next, tabla, lista) {
+  const c = corrido(pf, lista); if (!c) return revisar(pf, prev, next, tabla);
+  const r = revisar(c.pf, prev, next, tabla); r.R = r.R.filter(x => !(x.e === 1 && (x.vac || x.t === 'Empalme'))); r.mal.pkIni = 1; delete r.mal.pkFin;
+  r.R.push({ e: 1, s: 'obs', t: 'PK en el casillero cambiado', d: `${fmt(mm(pf.pkIni))} es donde parte el PF-${nPF(c.q.pf)}, así que este PF termina ahí. Va en PK final, no en PK inicial.` });
+  r.obs = r.R.filter(x => x.s === 'obs').length; r.ver = r.R.filter(x => x.s === 'ver').length; r.listo = false; return r;
+}
 const buscarPrev = (pf, lista) => {
+  const co = corrido(pf, lista); if (co) return co.prev;
   const L = lista.filter(p => nLab(p.labor) === nLab(pf.labor) && nPF(p.pf) !== nPF(pf.pf)), m = pf.dir === 'PK menor';
-  const e = !vacio(m ? pf.pkFin : pf.pkIni) && L.find(p => m ? mm(p.pkIni) === mm(pf.pkFin) : mm(p.pkFin) === mm(pf.pkIni));
+  const E = vacio(m ? pf.pkFin : pf.pkIni) ? [] : L.filter(p => m ? mm(p.pkIni) === mm(pf.pkFin) : mm(p.pkFin) === mm(pf.pkIni)), e = E.find(p => !esFrente(p)) || E[0];
   // sin empalme exacto manda el que casi toca: en una labor con dos frentes el de número anterior puede ser del otro lado
   const x = mm(m ? pf.pkFin : pf.pkIni), d = p => { const y = mm(m ? p.pkIni : p.pkFin); return x == null || y == null ? NaN : Math.abs(x - y); };
   const cerca = L.filter(p => d(p) <= 500).sort((p, q) => d(p) - d(q))[0];
@@ -508,12 +664,32 @@ function historia(lista) {
       if (!u || z.b > u.b) u = z;
     }
   }
+  // filas de pernos: número de a uno y PK cada 1,2 m, dentro de cada PF y al pasar al que lo toca
+  for (const L of G.values()) {
+    const Q = L.filter(p => !esFrente(p) && p.paradas?.length).map(p => ({ p, F: numeros(p) })), pasos = [];
+    for (const q of Q) { q.ok = q.F.every(x => x.n != null && x.k != null && x.k === x.k); if (q.ok) { q.F.sort((x, y) => x.n - y.n); q.d = q.F.slice(1).map((x, i) => [x.n - q.F[i].n, x.k - q.F[i].k]); pasos.push(...q.d.map(d => Math.abs(d[1]))); } }
+    const otro = pasos.length > 5 && pasos.filter(d => d === PASO).length < pasos.length / 2; // labor con otra separación en todas sus filas
+    const dice = q => q.F.map(x => `${q.p.paradas[x.i].n} en ${q.p.paradas[x.i].pk || 'vacío'}`).join('; ');
+    for (const q of Q) { if (!q.ok) { pon('fila', 9e6, [q.p], `${n(q.p)} tiene una fila con el número o el PK mal escrito: ${dice(q)}.`); continue; }
+      const s = Math.sign(q.d[0]?.[1] || 1), mN = q.d.some(d => d[0] !== 1), mK = !otro && q.d.some(d => d[1] !== s * PASO); q.mal = mN || mK;
+      if (q.mal) pon('fila', 8e6, [q.p], `${n(q.p)}, ${mN && mK ? 'el número no sigue y el PK no avanza 1,2 m' : mN ? 'el número no sigue' : 'el PK no avanza 1,2 m'}: ${dice(q)}.`); }
+    // filas anotadas fuera del avance: son del PF vecino
+    for (const q of Q) { if (!q.ok) continue; const a = mm(q.p.pkIni), b = mm(q.p.pkFin); if (a == null || b == null || a !== a || b !== b || a > b) continue; const de = q.F.filter(x => x.k < a - BORDE || x.k > b + BORDE); if (!de.length || q.mal) continue;
+      q.F = q.F.filter(x => !de.includes(x)); pon('rebasa', Math.max(...de.map(x => Math.max(a - x.k, x.k - b))), [q.p], `${n(q.p)} va de ${fmt(a)} a ${fmt(b)} y anota ${de.map(fFila).join('; ')}: ${de.length === 1 ? 'queda' : 'quedan'} fuera de su avance.`); if (!q.F.length) q.ok = false; }
+    for (const q of Q) { if (!q.ok || q.mal) continue; const V = Q.filter(r => r !== q && r.ok && !r.mal && mm(q.p.pkFin) != null && mm(r.p.pkIni) === mm(q.p.pkFin)); if (!V.length) continue;
+      const R = V.map(r => { const x = q.F.reduce((m, f) => f.k > m.k ? f : m), y = r.F.reduce((m, f) => f.k < m.k ? f : m); return { r, x, y, dn: Math.abs(y.n - x.n), dk: y.k - x.k }; }).sort((u, v) => Math.abs(u.dk - PASO) - Math.abs(v.dk - PASO))[0];
+      const mN = R.dn !== 1, mK = !otro && R.dk !== PASO; if (mN || mK) pon('fila', Math.abs(R.dk - PASO), [q.p, R.r.p], `${n(q.p)} tiene la fila ${R.x.n} en ${fmt(R.x.k, 1)} y ${n(R.r.p)} la ${R.y.n} en ${fmt(R.y.k, 1)}: ${[mN && 'los números no son seguidos', mK && `hay ${fmt(R.dk)} m y no 1,20`].filter(Boolean).join(' y ')}.`); }
+  }
   const dia = p => fecha(p.creada || p.fecha);
   for (const [x, S] of g) { const L = [...S]; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const [p, q] = [L[i], L[j]], t = dia(p) && dia(q) ? Math.round(Math.abs(dia(p) - dia(q)) / 864e5) : 0;
     if (nLab(p.labor) !== nLab(q.labor) && t >= 7) pon('guia', t, [p, q], `La guía ${x} está en ${n(p)}, ${p.labor}, y en ${n(q)}, ${q.labor}, creados con ${t} días de diferencia.`); } }
   // el plano solo se exige donde los demás PF firmados del mismo nivel lo traen
   const N = {}; for (const p of lista) if (cerrado(p)) (N[p.nivel || ''] ||= []).push(p);
   for (const L of Object.values(N)) { const v = L.filter(p => vacio(p.plano)); if (v.length && v.length < L.length / 4) v.forEach(p => pon('plano', 0, [p], `${n(p)}, ${p.labor}, está completado sin plano de fortificación.`)); }
+  // un plano distinto al que traen el PF anterior y el siguiente de la misma labor
+  for (const L of G.values()) { const V = L.filter(p => !vacio(p.plano)).sort((x, y) => +nPF(x.pf) - +nPF(y.pf)), bs = p => planoBase(p.plano).replace(/^ND20S04-?I2/, 'ND20S04-I2');
+    V.forEach((p, i) => { const a = V[i - 1], b = V[i + 1]; if (!a || !b) return; const x = norm(a.plano) === norm(b.plano) && planoVer(p.plano) != null && bs(p) === bs(a) && planoVer(p.plano) > planoVer(a.plano);
+      if (bs(a) === bs(b) && bs(p) !== bs(a) && V.filter(q => bs(q) === bs(p)).length === 1 || x && planoVer(a.plano) != null) pon('otro', 0, [p], `${n(p)} declara ${p.plano}. El ${n(a)} y el ${n(b)}, de la misma labor, declaran ${norm(a.plano) === norm(b.plano) ? a.plano : planoBase(a.plano)}.`); }); }
   for (const p of lista) for (const q of ['r', 's']) { const v = String(p[q + '_guia'] ?? '').trim(); if (/^[\/\-,;]|[\/\-,;)]$/.test(v) && !/\(.*\)$/.test(v)) pon('signo', 0, [p], `${n(p)}, ${p.labor}: la guía dice "${v}".`); }
   return H.sort((a, b) => b.m - a.m);
 }
