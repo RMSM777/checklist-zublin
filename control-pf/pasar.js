@@ -32,7 +32,7 @@ const guardaSt = () => PF.ajuste.pon('pasar', st);
 const nombre = () => { const p = st.pf, a = st.prev && nPF(st.prev.pf); return nPF(p.pf) ? `PF-${nPF(p.pf)}, ${p.labor}` : a ? `Siguiente al PF-${a}, ${p.labor}` : `Nuevo, ${p.labor || 'sin labor'}`; };
 function pinta() {
   if (!st) { $('pa').innerHTML = `<p>${leido ? 'No hay ningún PF para pasar. Prepáralo primero en <a href="#crear">Crear PF</a>.' : 'Cargando…'}</p>`; return; }
-  P = pasos(st.pf, st.prev); const n = P.filter(s => st.ya.includes(s.id)).length, r = revisar(st.pf, st.prev, st.next || null, PF.tabla()), malos = r.R.filter(x => x.s === 'obs' && !x.vac);
+  P = pasos(st.pf, st.prev); const n = P.filter(s => st.ya.includes(s.id)).length, r = revisar(st.pf, st.prev, st.next || null, PF.tabla(), undefined, enCadena(st.pf, PF.todos())), malos = r.R.filter(x => x.s === 'obs' && !x.vac);
   if (!P.some(s => s.id === st.ab)) st.ab = P.find(s => !st.ya.includes(s.id))?.id || '';
   $('vh').textContent = 'Pásalo a Dalux'; $('vp').textContent = nombre();
   $('pa').innerHTML = `${malos.length ? `<div class="it obs"><b>Corrige esto antes de pasarlo</b>${malos.map(x => esc(x.t + ': ' + x.d)).join('<br>')}</div>` : ''}
