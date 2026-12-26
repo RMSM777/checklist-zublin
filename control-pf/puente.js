@@ -1,6 +1,7 @@
 /* Conecta la página de PF con la cuenta de QC Digital. Usa la misma sesión
    que login.html y app-inicio.html ('cizdt_sesion') y guarda cada documento
-   en la tabla pf_documentos, donde la base solo deja ver lo propio. */
+   en la tabla pf_documentos. Quienes tienen el mismo grupo en pf_accesos trabajan
+   sobre los mismos PF; la base no deja ver los de otro grupo ni pisar un cambio ajeno. */
 (() => {
 const URL_SB = 'https://wbdmlwmnmompoamvlant.supabase.co', CLAVE = 'sb_publishable_0SWuQqmBvxJYNKIal8MQNQ_NbyEMCCe', K = 'cizdt_sesion';
 const REST = URL_SB + '/rest/v1/', YO = 'control-pf.html';
@@ -44,40 +45,115 @@ async function pide(ruta, o = {}, otra) {
   const t = await r.text(); return t ? JSON.parse(t) : null;
 }
 
+let yo = null, gente = new Map(); // mi fila de pf_accesos y los nombres de quienes comparten los PF
 const conocidos = new Map(); // PF ya leídos: evita volver a pedir cada uno al guardar cientos
+const base = new Map(); // ruta -> { v, datos }: lo que hay guardado, según la última respuesta
+const sabe = new Map(); // ruta -> lo que la página tiene en pantalla: si difiere de lo guardado, se juntan los cambios
 const foto = d => ({ exists: d !== undefined, data: () => d });
-// junta lo que se guarda casi al mismo tiempo en un solo envío
-let cola = null;
-function guarda(ruta, datos) {
-  if (!cola) { const c = cola = { m: new Map() }; c.p = new Promise(r => setTimeout(r, 25)).then(async () => { cola = null; await pide('pf_documentos?on_conflict=user_id,ruta', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([...c.m].map(([ruta, datos]) => ({ user_id: ses.uid, ruta, datos, actualizado_en: new Date().toISOString() }))) }); for (const [k, v] of c.m) if (k.startsWith('pfs/')) conocidos.set(k, v); }); }
-  cola.m.set(ruta, JSON.parse(JSON.stringify(datos))); return cola.p;
+const q = encodeURIComponent, copia = x => x === undefined ? x : JSON.parse(JSON.stringify(x));
+const ord = x => Array.isArray(x) ? x.map(ord) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map(k => [k, ord(x[k])])) : x;
+const igual = (a, b) => JSON.stringify(ord(a)) === JSON.stringify(ord(b));
+// lo que se dejó a medias para pasar a Dalux es de cada persona; todo lo demás es común
+const real = r => r === 'config/pasar' && yo.grupo !== ses.uid ? 'config/pasar_' + ses.uid : r;
+const anota = x => { base.set(x.ruta, { v: x.actualizado_en, datos: x.datos, por: x.por }); if (x.ruta.startsWith('pfs/')) conocidos.set(x.ruta, x.datos); };
+const quien = por => por === ses.uid ? 'Tú, desde otro equipo o pestaña,' : gente.get(por) || 'Otra persona';
+
+let vieja = false; // alguien guardó algo que esta página todavía no muestra
+function hayNuevo(por) {
+  vieja = true; const e = document.getElementById('nuevo'); if (!e) return;
+  e.firstChild.textContent = quien(por) + ' guardó cambios que aquí todavía no ves. '; e.hidden = false;
 }
-const q = encodeURIComponent;
+const choque = por => { hayNuevo(por); const e = new Error('Otra persona cambió esto antes. Aprieta «Ver lo nuevo» y repite.'); e.choque = true; return e; };
+
+// Junta dos cambios hechos sobre lo mismo. Devuelve undefined si los dos cambiaron el mismo dato de distinta forma.
+let histMal = false; // no se guardaron los completados: tampoco se anota ese Excel como el último
+function junta(ruta, mio) {
+  const antes = sabe.get(ruta), suyo = base.get(ruta)?.datos;
+  if (ruta === 'config/ultimo' && histMal) return undefined;
+  if (igual(antes, suyo) || igual(mio, suyo)) return mio;
+  if (/^config\/(vistos|planillaVistos)$/.test(ruta)) { const A = new Set(antes?.k), M = new Set(mio.k), S = new Set(suyo?.k); return { ...mio, k: [...new Set([...S, ...M])].filter(k => S.has(k) && M.has(k) || !A.has(k)) }; }
+  if (/^config\/(ultimo|columnas|pasar)/.test(ruta)) return mio;
+  if (!ruta.startsWith('pfs/') || !antes || !suyo) return undefined;
+  const r = {}; for (const k of new Set([...Object.keys(mio), ...Object.keys(suyo)])) {
+    const a = antes[k], m = mio[k], s = suyo[k], v = k === 'guardado' || igual(m, s) || igual(s, a) ? m : igual(m, a) ? s : null;
+    if (v === null) return undefined; if (v !== undefined) r[k] = v;
+  }
+  return r;
+}
+const manda = (docs, juntos) => pide('rpc/pf_guarda', { method: 'POST', body: JSON.stringify({ docs: [...docs].map(([ruta, datos]) => ({ ruta, datos, v: base.get(ruta)?.v ?? null })), juntos }) });
+async function envia(m) { // devuelve los errores por ruta
+  const mal = new Map(); let faltan = new Map(m);
+  for (let i = 0; faltan.size; i++) {
+    const va = new Map(); for (const [k, mio] of faltan) { const x = i < 5 ? junta(k, mio) : undefined; if (x === undefined) mal.set(k, choque(base.get(k)?.por)); else va.set(k, x); }
+    if (!va.size) break;
+    const j = await manda(va, false); faltan = new Map();
+    for (const x of j.bien) { anota({ ruta: x.ruta, datos: va.get(x.ruta), actualizado_en: x.v, por: ses.uid }); if (!igual(va.get(x.ruta), m.get(x.ruta))) hayNuevo(otro); sabe.set(x.ruta, m.get(x.ruta)); }
+    for (const x of j.malos) { if (x.por) otro = x.por; base.set(x.ruta, { v: x.v ?? undefined, datos: x.datos ?? undefined, por: x.por }); faltan.set(x.ruta, m.get(x.ruta)); }
+  }
+  return mal;
+}
+let otro = null;
+// junta lo que se guarda casi al mismo tiempo en un solo envío, y manda los envíos de a uno
+let cola = null, fila = Promise.resolve();
+const enFila = f => { const p = fila.then(f); fila = p.catch(() => {}); return p; };
+async function guarda(ruta, datos) {
+  ruta = real(ruta);
+  if (!cola) { const c = cola = { m: new Map() }; c.p = new Promise(r => setTimeout(r, 25)).then(() => { cola = null; return enFila(() => envia(c.m)); }); }
+  cola.m.set(ruta, copia(datos)); const mal = (await cola.p).get(ruta); if (mal) throw mal;
+}
+// los completados van en varias partes: se guardan todas juntas al final, para no mezclar dos Excel
+const partes = new Map();
+async function guardaPartes(n) {
+  const m = new Map([...partes, ['config/hist', copia(n)]]), j = await enFila(() => manda(m, true));
+  if (j.malos.length) { histMal = true; throw choque(j.malos[0].por); }
+  for (const x of j.bien) anota({ ruta: x.ruta, datos: m.get(x.ruta), actualizado_en: x.v, por: ses.uid }); partes.clear();
+}
+let hist = null;
+const leePartes = () => hist ??= pide('pf_documentos?select=ruta,datos,actualizado_en,por&ruta=like.config/hist*&user_id=eq.' + yo.grupo).then(L => { L.forEach(anota); setTimeout(() => { hist = null; }, 5000); return new Map(L.map(x => [x.ruta, x.datos])); }, e => { hist = null; throw e; });
 const db = {
   doc: ruta => ({
-    async get() { if (conocidos.has(ruta)) return foto(conocidos.get(ruta)); const j = await pide(`pf_documentos?select=datos&ruta=eq.${q(ruta)}`); return foto(j[0]?.datos); },
-    set: v => guarda(ruta, v),
-    async delete() { await pide(`pf_documentos?ruta=eq.${q(ruta)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); conocidos.delete(ruta); }
+    async get() {
+      if (/^config\/hist/.test(ruta)) return foto(copia((await leePartes()).get(ruta)));
+      if (conocidos.has(ruta)) return foto(conocidos.get(ruta));
+      const r = real(ruta), j = await pide(`pf_documentos?select=ruta,datos,actualizado_en,por&user_id=eq.${yo.grupo}&ruta=eq.${q(r)}`); j.forEach(anota); if (!r.startsWith('pfs/')) sabe.set(r, copia(j[0]?.datos)); return foto(copia(j[0]?.datos));
+    },
+    async set(v) { if (/^config\/hist-/.test(ruta)) { partes.set(ruta, copia(v)); return; } if (ruta === 'config/hist') return guardaPartes(v); return guarda(ruta, v); },
+    delete: () => enFila(async () => {
+      const r = real(ruta), b = base.get(r); if (!b) return;
+      const j = await pide(`pf_documentos?select=ruta&user_id=eq.${yo.grupo}&ruta=eq.${q(r)}&actualizado_en=eq.${q(b.v)}`, { method: 'DELETE', headers: { Prefer: 'return=representation' } });
+      if (!j?.length) { const k = await pide(`pf_documentos?select=por&user_id=eq.${yo.grupo}&ruta=eq.${q(r)}`); if (k.length) throw choque(k[0].por); }
+      conocidos.delete(r); base.delete(r); sabe.delete(r);
+    })
   }),
   collection: c => ({ async get() {
-    const L = []; for (;;) { const j = await pide(`pf_documentos?select=ruta,datos&ruta=like.${q(c + '/*')}&order=ruta.asc&limit=1000&offset=${L.length}`); L.push(...j); if (!j.length) break; }
-    if (c === 'pfs') for (const x of L) conocidos.set(x.ruta, x.datos);
-    return { docs: L.map(x => foto(x.datos)) };
+    const L = []; for (;;) { const j = await pide(`pf_documentos?select=ruta,datos,actualizado_en,por&user_id=eq.${yo.grupo}&ruta=like.${q(c + '/*')}&order=ruta.asc&limit=1000&offset=${L.length}`); L.push(...j); if (!j.length) break; }
+    L.forEach(x => { anota(x); sabe.set(x.ruta, copia(x.datos)); }); return { docs: L.map(x => foto(x.datos)) };
   } })
 };
+// mira cada tanto si la otra persona guardó algo
+let desde = null, mirando = false;
+async function mira() {
+  if (!yo || !desde || vieja || mirando || document.hidden) return; mirando = true;
+  try { await enFila(async () => {
+    const j = await pide(`pf_documentos?select=ruta,actualizado_en,por&user_id=eq.${yo.grupo}&actualizado_en=gt.${q(desde)}&order=actualizado_en.asc&limit=1000`);
+    const o = j.find(x => !/^config\/(pasar|columnas|ultimo|planillaVistos)/.test(x.ruta) && base.get(x.ruta)?.v !== x.actualizado_en && !(x.ruta === 'config/vistos' && x.por === ses.uid));
+    if (j.length) desde = j[j.length - 1].actualizado_en; if (o) hayNuevo(o.por);
+  }); } catch {} mirando = false;
+}
+setInterval(mira, 30000); addEventListener('visibilitychange', mira);
 const downloads = { async save({ filename, data }) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } };
 
 let abierta; // comprueba una vez que la cuenta tenga acceso
 const abre = () => abierta ??= (async () => {
   if (saliendo) return new Promise(() => {});
-  let a; try { a = await pide('pf_accesos?select=user_id&limit=1'); }
+  let a; try { a = await pide('pf_accesos?select=user_id,grupo,nombre'); yo = a.find(x => x.user_id === ses.uid); a.forEach(x => gente.set(x.user_id, x.nombre)); if (yo) desde = (await pide(`pf_documentos?select=actualizado_en&user_id=eq.${yo.grupo}&order=actualizado_en.desc&limit=1`))[0]?.actualizado_en || '2000-01-01'; }
   catch (e) { if (e.vencida) { aLogin(); return new Promise(() => {}); } throw e; }
-  if (!a.length) { document.querySelector('main').innerHTML = '<section><h2>Esta cuenta no tiene acceso</h2><p>Entraste como ' + ses.email.replace(/[<&]/g, '') + '. Pide que habiliten tu cuenta o vuelve al <a href="app-inicio.html">inicio</a>.</p></section>'; document.getElementById('hero').hidden = true; return new Promise(() => {}); }
+  if (!yo) { document.querySelector('main').innerHTML = '<section><h2>Esta cuenta no tiene acceso</h2><p>Entraste como ' + ses.email.replace(/[<&]/g, '') + '. Pide que habiliten tu cuenta o vuelve al <a href="app-inicio.html">inicio</a>.</p></section>'; document.getElementById('hero').hidden = true; return new Promise(() => {}); }
   return db;
 })();
 window.claude = { use: async n => n === 'db' ? abre() : n === 'downloads' ? downloads : null };
 
 document.documentElement.dataset.theme = localStorage.getItem('qcd_dark') === '1' ? 'dark' : 'light';
-addEventListener('DOMContentLoaded', () => { const b = document.getElementById('tema'), t = () => { b.textContent = document.documentElement.dataset.theme === 'dark' ? 'Modo claro' : 'Modo oscuro'; }; t(); b.onclick = () => { const o = document.documentElement.dataset.theme !== 'dark'; document.documentElement.dataset.theme = o ? 'dark' : 'light'; localStorage.setItem('qcd_dark', o ? '1' : '0'); t(); }; });
+addEventListener('DOMContentLoaded', () => { document.querySelector('#nuevo button').onclick = () => location.reload(); const b = document.getElementById('tema'), t = () => { b.textContent = document.documentElement.dataset.theme === 'dark' ? 'Modo claro' : 'Modo oscuro'; }; t(); b.onclick = () => { const o = document.documentElement.dataset.theme !== 'dark'; document.documentElement.dataset.theme = o ? 'dark' : 'light'; localStorage.setItem('qcd_dark', o ? '1' : '0'); t(); }; });
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('service-worker.js').catch(() => {}));
 })();
