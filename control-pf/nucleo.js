@@ -598,7 +598,7 @@ function cuadra(pf, prev, next, cad) {
   }
   const E = []; let sig = null;
   // dentro de la labor: cuando el número baja al avanzar, o el error viene de PF anteriores, se cuenta desde el último PF bueno
-  if (cad?.de && (cad.giro || cad.d !== cad.sv)) {
+  if (cad?.de && (cad.giro || cad.nuevo || cad.d !== cad.sv)) {
     const d = cad.d, sg = cad.sv, cerca = v(d > 0 ? a : b), lejos = v(d > 0 ? b : a), n0 = cad.giro || cad.de.giro ? cad.z.v : cad.z.n; let n = n0 + d * sg, k = cad.z.kr + d * PASO; if (n0 == null) return null; extra = []; salto = null;
     if (cerca != null) while ((cerca - k) * d > BORDE) { salto = salto || k; n += d * sg; k += d * PASO; }
     if (lejos == null) { if (!F.length) return null; for (let i = 0; i < F.length; i++, n += d * sg, k += d * PASO) E.push({ n, k }); }
@@ -634,6 +634,13 @@ function corrido(pf, lista) {
 }
 // Revisa un PF dentro de su lista. Si el PK está en el casillero cambiado, lo dice una vez y revisa lo demás como si estuviera en su lugar
 function revisarEn(pf, prev, next, tabla, lista) {
+  const r = revisarEn0(pf, prev, next, tabla, lista); if (!lista || esFrente(pf) || cerrado(pf)) return r;
+  const m = p => { const c = corrido(p, lista)?.pf || p, a = mm(c.pkIni), b = mm(c.pkFin); return k => a == null || b == null ? null : k >= a - BORDE && k <= b + BORDE; }, mio = m(pf), V = lista.filter(p => !p.parcial && nLab(p.labor) === nLab(pf.labor) && nPF(p.pf) !== nPF(pf.pf) && !esFrente(p));
+  for (const x of numeros(pf)) { if (!(x.k >= 0) || x.k == null) continue; const o = V.find(p => numeros(p).some(y => y.k === x.k)); if (!o || (mio(x.k) && m(o)(x.k) === false)) continue; // está bien aquí: sobra en el otro
+    r.R.push({ e: 4, s: 'obs', t: 'PK repetido', d: `La fila ${pf.paradas[x.i].n || 'sin número'} está en ${pf.paradas[x.i].pk}, el mismo PK de una fila del PF-${nPF(o.pf)}. Cada PK es de una sola fila.` }); (r.mp[x.i] ||= {}).pk = 1; r.obs++; r.listo = false; }
+  return r;
+}
+function revisarEn0(pf, prev, next, tabla, lista) {
   const c = corrido(pf, lista), cad = enCadena(pf, lista); if (!c) { const dir = cad?.de && (cad.d > 0 ? 'PK mayor' : 'PK menor'), r = revisar(dir && dir !== pf.dir ? { ...pf, dir } : pf, prev, next, tabla, undefined, cad); r.cad = cad; return r; }
   const r = revisar(c.pf, prev, next, tabla, undefined, cad); r.cad = cad; r.R = r.R.filter(x => !(x.e === 1 && (x.vac || x.t === 'Empalme'))); r.mal.pkIni = 1; delete r.mal.pkFin;
   r.R.push({ e: 1, s: 'obs', t: 'PK en el casillero cambiado', d: `${fmt(mm(pf.pkIni))} es donde parte el PF-${nPF(c.q.pf)}, así que este PF termina ahí. Va en PK final, no en PK inicial.` });
@@ -717,6 +724,14 @@ function enCadena(pf, lista) {
   return { p: pf, a, b, F: [], de: V.v, d: V.d, z: V.d > 0 ? V.v.F.at(-1) : V.v.F[0], sv: V.v.sv, est: 'ok', giro: false, cortes: V.v.cortes || [], raiz: V.v.raiz || null, falta: [], nuevo: true };
 }
 
+// Cada PK es de una sola fila y el número no se repite dentro de un mismo frente. La fila 1 puede nacer en cualquier PK de la labor (Rodrigo, 25-12-2026).
+// Dos frentes separados pueden llevar cada uno su cuenta: ahí los números iguales se informan, no son error
+function repetidas(c) {
+  const junta = (L, f) => { const m = new Map(); for (const y of L) { const z = f(y[1]); if (z != null) m.has(z) ? m.get(z).push(y) : m.set(z, [y]); } return [...m.values()].filter(a => a.length > 1); }, todas = t => t.flatMap(q => q.F.map(x => [q, x]));
+  const G = new Map(), en = c.T.flatMap(t => junta(todas(t), x => x.n)); for (const a of en) { if (a.every(y => y[1].k === a[0][1].k)) continue; /* ya sale como PK repetido */ const k = [...new Set(a.map(y => y[0]))], id = k.map(q => c.C.indexOf(q)).join(); G.has(id) || G.set(id, { Q: k, N: [] }); G.get(id).N.push(a[0][1].n); }
+  const libres = c.T.map(t => new Set(todas(t).map(y => y[1].n).filter(Boolean))), dos = c.T.length > 1 && libres.some((s, i) => libres.some((w, j) => j > i && [...s].some(n => w.has(n))));
+  return { pk: junta(todas(c.C), x => x.k), n: [...G.values()], frentes: dos };
+}
 // aviso corto para un PF cuando el error nació en uno anterior
 function vieneDe(cad) {
   if (!cad?.raiz || cad.raiz.p === cad.p) return ''; const r = `PF-${nPF(cad.raiz.p.pf)}`;
