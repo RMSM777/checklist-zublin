@@ -291,7 +291,7 @@ $('bNuevo').onclick = () => { pon(nuevo(), null); location.hash = 'revisar'; };
 $('bTabla').onclick = () => copia([['PF', 'Labor', 'Fecha', 'PK inicial', 'PK final', 'Sección', 'Estado', 'Por corregir', 'Por verificar'], ...vistos().map(p => { const [t, , r] = estado(p), j = s => r.R.filter(x => x.s === s).map(x => `${x.t}: ${x.d}`).join(' / '); return [nPF(p.pf), p.labor, p.fecha, p.pkIni, p.pkFin, p.sec, t, j('obs'), j('ver')]; })].map(f => f.map(x => String(x ?? '').replace(/[\t\n]/g, ' ')).join('\t')).join('\n'), 'Tabla copiada. Pégala en Excel.');
 
 // ---------- planos ----------
-const COL = [['area', 'Área', 130], ['plano', 'Plano', 330], ['labor', 'Labor', 230], ['sec', 'Sección', 74], ['tipo', 'Tipo', 110, { '*': 'Ambos', A: 'Avance', T: 'Término' }], ['n', 'Pernos', 70], ['l1', 'Largo 1', 74], ['l2', 'Largo 2', 74], ['malla', 'Malla', 130, { '': '', G: 'Gradiente', P: 'Hasta piso', A: 'Acodamiento' }], ['esp', 'Shot. mm', 74], ['desde', 'Desde PK', 84], ['hasta', 'Hasta PK', 84], ['rige', 'Rige desde', 112], ['visto', 'Vigente al', 112], ['conf', 'Estado', 130, { v: 'Verificada', r: 'Por verificar' }], ['nota', 'Nota', 330]];
+const COL = [['area', 'Área', 130], ['plano', 'Plano', 330], ['labor', 'Labor', 230], ['sec', 'Sección', 74], ['tipo', 'Tipo', 110, { '*': 'Ambos', A: 'Avance', T: 'Término' }], ['n', 'Pernos', 70], ['l1', 'Largo 1', 74], ['l2', 'Largo 2', 74], ['malla', 'Malla', 130, { '': '', G: 'Gradiente', P: 'Hasta piso', A: 'Acodamiento' }], ['esp', 'Shot. mm', 74], ['ancho', 'Ancho', 74], ['alto', 'Alto', 74], ['muro', 'Muro', 74], ['gra', 'Gradiente', 84], ['desde', 'Desde PK', 84], ['hasta', 'Hasta PK', 84], ['rige', 'Rige desde', 112], ['visto', 'Vigente al', 112], ['conf', 'Estado', 130, { v: 'Verificada', r: 'Por verificar' }], ['nota', 'Nota', 330]];
 function planos() {
   const f = fecha(tFecha), d = f ? Math.floor((Date.now() - f) / 864e5) : null;
   $('plInfo').textContent = `Tabla actualizada el ${tFecha}${d != null ? `, hace ${d} ${d === 1 ? 'día' : 'días'}` : ''}. ${tabla.filter(r => r.conf === 'r').length} de ${tabla.length} filas siguen por verificar. Confirma la versión vigente en Box.`;
@@ -437,7 +437,13 @@ function pintaLabor() {
 }
 $('labS').onchange = () => abreLabor($('labS').value);
 $('s-labor').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.lab) abreLabor(b.dataset.lab); else if (b.dataset.ab) abrirPF(b.dataset.ab); else if (b.dataset.ir) document.getElementById('lb-' + b.dataset.ir)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-window.PF = { abreLabor, lista: () => lista.filter(p => !p.hist), todos: () => lista, guardaLote, listo: () => listo, tabla: () => tabla, tFecha: () => tFecha, guarda, copia, formato, guardaVarios, ajuste, abrirPF, idDe, aviso: avisa, edita: (p, a, n) => { pon(clon(p), a ? clon(a) : null, n); location.hash = 'revisar'; scrollTo(0, 0); } };
+// carga de un plano en PDF (cargaplano.js): entran las filas nuevas y las anteriores quedan, salvo las que se corrigen
+async function guardaPlano(nuevas, salen, base) {
+  const T = clon(tabla), i = tabla.findIndex(r => r.plano && planoBase(r.plano) === base), k = salen.map(r => tabla.indexOf(r)).filter(x => x >= 0); tabla = tabla.filter((r, j) => !k.includes(j)); tabla.splice(i < 0 ? 0 : i, 0, ...clon(nuevas)); $('plFecha').value = tFecha;
+  if (!await guardaTabla()) { tabla = T; return false; }
+  const X = new Set(tabla.filter(r => nuevas.some(n => n.plano === r.plano))), n = lista.filter(p => !p.parcial && candidatas(p, tabla).some(r => X.has(r))).length; filtro = base; planos(); $('nlP').value = base; nlPinta(1); return n;
+}
+window.PF = { abreLabor, guardaPlano, lista: () => lista.filter(p => !p.hist), todos: () => lista, guardaLote, listo: () => listo, tabla: () => tabla, tFecha: () => tFecha, guarda, copia, formato, guardaVarios, ajuste, abrirPF, idDe, aviso: avisa, edita: (p, a, n) => { pon(clon(p), a ? clon(a) : null, n); location.hash = 'revisar'; scrollTo(0, 0); } };
 
 // ---------- vistas y arranque ----------
 const TIT = { labor: ['Revisa una labor completa', 'Sigue las filas de pernos PF por PF y muestra dónde empieza el error.'], lote: ['Revisa tus protocolos', ''], crear: ['Prepara el PF siguiente', 'La página calcula los datos. Tú creas el PF en Dalux y los copias.'], guardados: ['Tus protocolos', 'Cada uno se compara con el anterior de su labor.'], planillas: ['Pasa tus PF al Excel', 'Pasa a la planilla lo que falta y muestra qué revisar en ella.'], pasar: ['Pásalo a Dalux', ''], ayuda: ['Cómo se usa', 'Una explicación corta por cada pestaña. Las imágenes usan datos inventados.'], planos: ['Tabla de planos', 'De aquí salen la sección, los pernos y la malla que exige la revisión.'] };
