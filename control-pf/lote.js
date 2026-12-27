@@ -64,7 +64,7 @@ function armar(F, i, mapa) { // filas -> PF. Un PF puede ocupar varias filas (un
       else if (k === 'm_nota') v = String(v).trim();
       else if (k === 'm_inst') { const o = instala(v); if (!o) { otras.set(String(v).trim(), p.pf); continue; } v = o; }
       else if (t[2] === 's') { const o = opcion(t, v); if (!o) { av.push(`PF-${p.pf}: no reconocí "${v}" en ${t[1]}.`); continue; } v = o; }
-      else v = typeof v === 'number' ? deNum(v) : t[2] === 'n' ? String(v).trim().replace(/\s*(mm|m²|m2|m³|m3|m)$/i, '') : String(v).trim();
+      else v = typeof v === 'number' ? deNum(v) : t[2] === 'n' || k === 'p_l2' ? String(v).trim().replace(/\s*(mm|m²|m2|m³|m3|m)$/i, '') : String(v).trim();
       if (vacio(p[k])) p[k] = v; else if (norm(p[k]) !== norm(v)) av.push(`PF-${p.pf}: ${t[1]} aparece como "${p[k]}" y como "${v}".`);
     }
     // Dalux junta todas las paradas en una celda: "12;13;14" y "30.46;31.66;32.86"

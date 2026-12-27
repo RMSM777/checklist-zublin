@@ -1,7 +1,7 @@
 // Service Worker - Checklist Züblin GCC-003
 // Cachea las páginas y librerías para que la app abra aunque no haya señal.
 
-const CACHE_NAME = 'qcdigital-v49'; // sube este número cuando publiques cambios importantes
+const CACHE_NAME = 'qcdigital-v50'; // sube este número cuando publiques cambios importantes
 
 // OJO: si un archivo de esta lista no existe con ese nombre exacto (o no
 // hay señal para descargarlo en el momento de instalar), ESE archivo
@@ -38,13 +38,13 @@ const ARCHIVOS_PROPIOS = [
   './bitacora-datos.js',
   './login.html',
   './control-pf.html',
-  './control-pf/nucleo.js?v=27388f05',
-  './control-pf/lote.js?v=27388f05',
-  './control-pf/planilla.js?v=27388f05',
-  './control-pf/pasar.js?v=27388f05',
-  './control-pf/app.js?v=27388f05',
-  './control-pf/tabla.js?v=27388f05',
-  './control-pf/puente.js?v=27388f05',
+  './control-pf/nucleo.js?v=fa7b4e0b',
+  './control-pf/lote.js?v=fa7b4e0b',
+  './control-pf/planilla.js?v=fa7b4e0b',
+  './control-pf/pasar.js?v=fa7b4e0b',
+  './control-pf/app.js?v=fa7b4e0b',
+  './control-pf/tabla.js?v=fa7b4e0b',
+  './control-pf/puente.js?v=fa7b4e0b',
   './marca.js?v=3',
   './drive-integration.js?v=3',
   './piwii-unificado.js',

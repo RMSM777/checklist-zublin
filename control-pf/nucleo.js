@@ -31,6 +31,7 @@ function mm(v) {
   const m = /^(\d{1,6})(?:[.,](\d{1,3}))?$/.exec(String(v).trim());
   return m ? +m[1] * 1000 + +(m[2] || '').padEnd(3, '0') : NaN;
 }
+const mL = v => mm(String(v ?? '').replace(/\s*m\.?$/i, '')); // largo que puede venir como "3,5 m"
 function fmt(x, dec = 2) {
   if (x == null || Number.isNaN(x)) return '';
   const a = Math.abs(x), d = String(a % 1000).padStart(3, '0').replace(/0+$/, '').padEnd(dec, '0');
@@ -127,8 +128,8 @@ function filaDe(pf, tabla) {
   return c.find(r => r.sec && nSec(r.sec) === s) || (c.length === 1 && c[0].sec ? c[0] : null);
 }
 // Sección que calza cuando el Excel no la trae: se descarta por labor, PK, plano y pernos por fila. Solo se muestra como cálculo, nunca se guarda en el PF
-function deducida(pf, tabla) {
-  const Q = ((mm(pf.p_t1) || 0) + (mm(pf.p_t2) || 0) + (mm(pf.p_ft) || 0)) / 1000, k = pf.paradas?.length || 0, fb = mm(pf.p_ft) > 0; let C = candidatas(pf, tabla).filter(r => r.sec);
+function deducida(pf, tabla, de = candidatas(pf, tabla)) {
+  const Q = ((mm(pf.p_t1) || 0) + (mm(pf.p_t2) || 0) + (mm(pf.p_ft) || 0)) / 1000, k = pf.paradas?.length || 0, fb = mm(pf.p_ft) > 0; let C = de.filter(r => r.sec);
   if (C.some(r => r.fibra)) C = C.filter(r => r.fibra ? fb && k && mm(pf.p_ft) === 6000 * k : !fb); // fibra en solo parte de las filas: hay dos secciones, no se elige
   const N = [...new Set(C.map(r => nSec(r.sec)))]; if (N.length > 1 && Q && k) C = C.filter(r => +r.n && Q === r.n * k);
   return C.length && C.every(r => nSec(r.sec) === nSec(C[0].sec)) ? C.find(r => r.conf !== 'r') || C[0] : null;
@@ -161,7 +162,7 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
 
   // Tipeo: todo campo numérico debe leerse como número
   for (const [g, fs] of GRUPOS) for (const [k, l, t, , src] of fs) if (t === 'n')
-    for (const kk of src ? [k, 'x_' + k] : [k]) if (Number.isNaN(mm(pf[kk]))) { mal[kk] = 1; obs(0, 'Número mal escrito', `${g}, ${l}: "${pf[kk]}" no es un número válido.`); }
+    for (const kk of src ? [k, 'x_' + k] : [k]) if (Number.isNaN(mm(pf[kk])) && !(kk === 'p_l1' && noAplica(pf[kk]))) { mal[kk] = 1; obs(0, 'Número mal escrito', `${g}, ${l}: "${pf[kk]}" no es un número válido.`); }
 
   // Datos generales
   const f = fecha(pf.fecha), hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
@@ -295,20 +296,28 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
 
   // Etapa 4. Pernos
   const P = pf.paradas || [], fib = pf.p_fib === 'SI', secI = S === 'I' && (!fila || fila.fibra);
-  const l1 = mm(pf.p_l1), t1 = mm(pf.p_t1), t2 = vacio(pf.p_l2) ? mm(pf.p_t2) ?? 0 : noAplica(pf.p_l2) ? 0 : mm(pf.p_t2), tot = mm(pf.p_tot), ft = fib ? mm(pf.p_ft) : 0;
+  const l1 = noAplica(pf.p_l1) ? null : mL(pf.p_l1), LG = fila ? null : largosPF(pf, tabla), l2x = noAplica(pf.p_l2) ? null : mL(pf.p_l2), giro = fila && mm(fila.l2) != null && l1 === mm(fila.l2) && l2x === mm(fila.l1); // con dos largos, el orden de los casilleros da lo mismo
+  const t1 = mm(pf.p_t1), t2 = vacio(pf.p_l2) ? mm(pf.p_t2) ?? 0 : noAplica(pf.p_l2) ? 0 : mm(pf.p_t2), tot = mm(pf.p_tot), ft = fib ? mm(pf.p_ft) : 0;
   if (pf.p_def === 'NO') ver(4, 'Tipo de perno', 'No es el helicoidal A440-280H de 22 mm cada 1,2 m que viene por defecto.');
   if (pf.p_items === 'NO') ver(4, 'Ítems 2.0 a 2.9', 'Hay alguno que no está en SI.');
-  if (l1 == null) falta('p_l1', 4, 'Largo perno 1', 'Está vacío.');
+  if (l1 == null && !vacio(pf.p_l1)) { if (mm(pf.p_t1) > 0) { mal.p_l1 = 1; obs(4, 'Largo perno 1', `Dice "${pf.p_l1}" y tiene ${fmt(mm(pf.p_t1), 0)} pernos anotados.`); } }
+  else if (l1 == null) falta('p_l1', 4, 'Largo perno 1', 'Está vacío.');
+  else if (giro) ok(4, 'Largo de pernos', `${fmt(l1, 0)} y ${fmt(l2x, 0)} m, como pide la sección ${fila.sec}.`);
   else if (alt.some(r => mm(r.l1) != null)) conPlano(4, 'p_l1', 'Largo perno 1', l1, 'l1', ' m');
-  else rut(4, 'Largo perno 1', `Confirma ${fmt(l1, 0)} m en el plano: la tabla de planos no trae ese dato para esta labor.`);
+  else if (!LG || LG.s === 'np') rut(4, 'Largo perno 1', `Confirma ${fmt(l1, 0)} m en el plano: la tabla de planos no trae ese dato para esta labor.`);
   if (secI) {
     if (!noAplica(pf.p_l2)) { mal.p_l2 = 1; obs(4, 'Largo perno 2', 'En sección I va "no aplica": los de fibra tienen su propio ítem.'); }
     if (!fib) { if (sin('p_fib')) falta('p_fib', 4, 'Pernos de fibra'); else mal.p_fib = 1, obs(4, 'Pernos de fibra', 'En sección I el ítem de pernos de fibra va en SI, 2,5 m.'); }
     else mm(pf.p_fl) === 2500 ? ok(4, 'Largo fibra', '2,5 m.') : vacio(pf.p_fl) && sin('p_fl') ? falta('p_fl', 4, 'Largo fibra') : (mal.p_fl = 1, obs(4, 'Largo fibra', `Debe ser 2,5 m${vacio(pf.p_fl) ? ' y está vacío' : ', no ' + pf.p_fl}.`));
   } else {
-    if (fib && vacio(pf.sec) && sin('sec')) falta('sec', 4, 'Pernos de fibra según sección'); else if (fib) ver(4, 'Pernos de fibra', `Marca pernos de fibra en sección ${pf.sec || 'sin indicar'}. En la tabla solo la sección I los lleva.`);
-    if (fila && mm(fila.l2) != null) vacio(pf.p_l2) && sin('p_l2') ? falta('p_l2', 4, 'Largo perno 2') : conPlano(4, 'p_l2', 'Largo perno 2', noAplica(pf.p_l2) ? null : mm(pf.p_l2), 'l2', ' m');
+    if (fib && fila && !fila.fibra && mm(fila.l1) != null) ver(4, 'Pernos de fibra', `Tiene ${ft ? fmt(ft, 0) + ' pernos' : 'pernos'} de fibra y la sección ${fila.sec} del ${corto(fila.plano)} no los pide.`);
+    else if (fib && vacio(pf.sec) && sin('sec')) falta('sec', 4, 'Pernos de fibra según sección'); else if (fib) ver(4, 'Pernos de fibra', `Marca pernos de fibra en sección ${pf.sec || 'sin indicar'}. En la tabla solo la sección I los lleva.`);
+    if (fila && mm(fila.l2) != null && !giro) vacio(pf.p_l2) && sin('p_l2') ? falta('p_l2', 4, 'Largo perno 2') : conPlano(4, 'p_l2', 'Largo perno 2', l2x, 'l2', ' m');
   }
+  if (LG?.P && LG.i) { const d = `Tiene ${LG.i} y el plano pide ${LG.P.t}${LG.P.f ? ` (sección ${LG.P.f.sec}, ${corto(LG.P.f.plano)})` : ''}.`;
+    if (LG.s === 'ok') ok(4, 'Largo de pernos', d); else if (LG.s === 'mal') { mal.p_l1 = 1; obs(4, 'Largo de pernos', d); } else if (LG.s === 'ver') ver(4, 'Largo de pernos', d + (LG.P.de === 'hoy' ? ' Es el plano de hoy; el de su fecha no está cargado.' : ' Dato por verificar en el plano.')); }
+  if (/APLICA/.test(norm(pf.p_l2)) && mm(pf.p_t2) > 0) { mal.p_l2 = 1; obs(4, 'Largo perno 2', `Dice "${pf.p_l2}" y tiene ${fmt(mm(pf.p_t2), 0)} pernos anotados.`); }
+  if (l1 != null && l1 === l2x && mm(pf.p_t2) > 0) ver(4, 'Largo 1 y Largo 2', `Los dos dicen ${fmt(l1, 0)} m. Si son del mismo largo, van juntos en Largo 1.`);
   if (t1 != null && t2 != null && tot != null && t1 === t1 && t2 === t2 && tot === tot)
     t1 + t2 === tot ? ok(4, 'TOTAL', `${fmt(tot, 0)} helicoidales.`) : (mal.p_tot = 1, obs(4, 'TOTAL', `Los helicoidales suman ${fmt(t1 + t2, 0)} y el TOTAL dice ${fmt(tot, 0)}.`));
   else if (tot == null) falta('p_tot', 4, 'TOTAL', 'Está vacío.');
@@ -328,7 +337,7 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
     else if (cnt) ver(4, 'Pernos por parada', `Tiene ${Q} pernos (${d}) en ${cnt} ${cnt === 1 ? 'fila' : 'filas'}${Q % cnt ? '' : `, ${Q / cnt} por fila`}. El plano pide ${N.map(n => n * cnt).join(' o ')}: ${N.join(' o ')} por fila.${N.some(n => Q % n === 0 && Q / n > cnt) ? ` Alcanza para ${N.map(n => Q / n).find(x => x > cnt && x % 1 === 0)} filas: puede faltar anotar una.` : ''}${ns(otras).some(cabe) ? ' Sí calza con otra versión del plano.' : ''}`);
     else if (mu) ver(4, 'Pernos por parada', `${Q} pernos son ${Q / mu} paradas de ${mu}, pero en ${fmt(la)} m caben ${c0} o ${c0 + 1}.`);
     else ver(4, 'Pernos por parada', `Tiene ${Q} pernos (${d}) y no alcanza para paradas completas de ${N.join(' o ')}.${ns(otras).some(cabe) ? ' Sí calza con otra versión del plano.' : ''}`);
-    if (!h1 && h2) ver(4, 'Largo 1 y Largo 2', `Largo 1 está en 0 y los ${fmt(h2, 0)} helicoidales quedaron en Largo 2. Lo normal es partir por Largo 1.`);
+    if (!h1 && h2) ver(4, 'Largo 1 y Largo 2', `Largo 1 ${/APLICA/.test(norm(pf.p_l1)) ? 'dice "No aplica"' : 'está en 0'} y los ${fmt(h2, 0)} helicoidales quedaron en Largo 2. Lo normal es partir por Largo 1.`);
   }
   if (!P.length) falta('paradas', 4, 'Detalle de pernos', 'Está vacío.' + (cuadra(pf, prev, next, cad)?.E.length ? ` Corresponde ${cuadra(pf, prev, next, cad).E.map(fFila).join('; ')}.` : '') + (tot ? ` Declara un total de ${fmt(tot, 0)}.` : ''));
   else {
@@ -457,7 +466,7 @@ function crear(prev, o, next, tabla) {
   if (!o.termino && !lev) avisos.push(`El PK ${menor ? 'inicial' : 'final'} queda vacío hasta tener el levantamiento.`);
   if (o.termino) { pf.sec = o.sec || ''; pf.m_inst = 'Hasta piso'; avisos.push('En término de labor la sección cambia; confírmala en el plano.'); }
   // La misma labor puede cambiar de sección según el PK
-  if (!o.sec) { const s = [...new Set(candidatas(pf, tabla).filter(r => r.sec && r.conf !== 'r').map(r => r.sec))]; if (s.length === 1 && nSec(s[0]) !== nSec(pf.sec)) { avisos.push(prev.sec ? `La sección pasa de ${prev.sec} a ${s[0]} según la tabla de planos.` : `La sección ${s[0]} sale de la tabla de planos. Confírmala.`); pf.sec = s[0]; } }
+  if (!o.sec) { const s = [...new Set(candidatas(pf, tabla).filter(r => r.sec && r.conf !== 'r').map(r => r.sec))]; if (s.length === 1 && nSec(s[0]) !== nSec(pf.sec)) { avisos.push(prev.sec ? `La sección pasa de ${prev.sec} a ${s[0]} según la tabla de planos.` : `La sección ${s[0]} sale de la tabla de planos. Confírmala.`); pf.sec = s[0]; } else if (s.length > 1 && vacio(pf.sec)) { const d = deducida(prev, tabla); if (d && s.includes(d.sec)) { pf.sec = d.sec; avisos.push(`La sección ${d.sec} es la que calza con los pernos del PF-${nPF(prev.pf)}. Confírmala.`); } } }
   const fila = filaDe(pf, tabla), I = nSec(pf.sec) === 'I';
   if (fila) { if (fila.l1) pf.p_l1 = fila.l1; if (!I) pf.p_l2 = fila.l2 || 'No aplica'; if (fila.malla) pf.m_inst = MALLAS[fila.malla]; }
   if (I) Object.assign(pf, { p_l1: pf.p_l1 || '3,5', p_l2: 'No aplica', p_fib: 'SI', p_fl: '2,5' }); else pf.p_fib ||= 'NO';
@@ -468,7 +477,7 @@ function crear(prev, o, next, tabla) {
   let c = +o.paradas || 0;
   if (!c && pv.length && lim > 0 && !o.termino) { while (c < 20 && (menor ? pk(c + 1) >= lim : pk(c + 1) <= lim)) c++; avisos.push(`Caben ${c} paradas en el tramo cada 1,2 m.`); }
   if (!c) avisos.push('Falta saber cuántas paradas lleva.');
-  const tp = ['p_t1', 'p_t2', 'p_ft'].reduce((s, k) => s + (mm(prev[k]) || 0), 0) / 1000, nb = +fila?.n || pernos(pv[pv.length - 1]?.b)?.length || (pv.length && !o.termino && !esFrente(prev) && tp % pv.length === 0 ? tp / pv.length : 0), hoja = [];
+  const tp = ['p_t1', 'p_t2', 'p_ft'].reduce((s, k) => s + (mm(prev[k]) || 0), 0) / 1000, nb = +fila?.n || pernos(pv[pv.length - 1]?.b)?.length || (pv.length && !o.termino && !esFrente(prev) && tp % pv.length === 0 && tp / pv.length <= 16 ? tp / pv.length : 0), hoja = [];
   for (let i = 1; i <= Math.min(c, 40); i++) hoja.push({ n: '', pk: pv.length && !o.termino ? fmt(pk(i), 1) : '', b: nb ? '1-' + nb : '', o: I ? OBS_I : '' });
   hoja.forEach((p, i) => { if (u && u + baja * (1 + i) > 0) p.n = String(u + baja * (1 + i)); });
   if (c && !pv.length) avisos.push(`El PF-${nPF(prev.pf)} no trae sus paradas. Agrega a tu pedido cuál fue la última, por ejemplo: última parada 45 en 18,6.`);
@@ -526,8 +535,10 @@ const ficha = (pf, conFuente = true) => {
 function pideMalla(pf, tabla) {
   const una = C => C.length && C.every(r => r.malla && r.malla === C[0].malla) ? C[0] : null, f0 = vacio(pf.sec) ? deducida(pf, tabla) : filaDe(pf, tabla), f = f0?.malla ? f0 : una(candidatas(pf, tabla));
   if (f) return { m: MALLAS[f.malla], f, de: f.conf === 'r' ? 'r' : 'v' };
-  const C = posibles({ ...pf, plano: '' }, vigentes(tabla, null)).filter(r => r.conf !== 'r'), g = una(C); if (g) return { m: MALLAS[g.malla], f: g, de: 'hoy' };
-  return pf.tipo === 'Término de labor' ? { m: MALLAS.P, f: null, de: 't' } : null;
+  const C = posibles({ ...pf, plano: '' }, vigentes(tabla, null)).filter(r => r.conf !== 'r'), g = una(C) || (vacio(pf.sec) ? una([deducida(pf, tabla, C)].filter(Boolean)) : null); if (g) return { m: MALLAS[g.malla], f: g, de: 'hoy' };
+  if (pf.tipo === 'Término de labor') return f0 ? { m: MALLAS.P, f: f0, de: 'r' } : { m: MALLAS.P, f: null, de: 't' };
+  const D = [candidatas(pf, tabla), C].find(X => X.some(r => r.malla)), K = D ? D.filter((r, i) => r.malla && D.findIndex(y => y.malla === r.malla) === i) : []; // el tramo puede pasar por dos secciones: se muestran las dos y se confirma
+  return K.length > 1 ? { m: K.map(r => `${MALLAS[r.malla]} (sección ${r.sec})`).join(' o '), f: null, de: 'dos' } : null;
 }
 function mallaPF(pf, tabla) {
   const P = pideMalla(pf, tabla), i = pf.m_inst, x = { P, i };
@@ -536,7 +547,29 @@ function mallaPF(pf, tabla) {
   if (!P) return { ...x, s: 'np', t: 'Falta el dato del plano' };
   if (i === P.m) return { ...x, s: 'ok', t: '✓ Bien' };
   if (!Object.values(MALLAS).includes(i)) return { ...x, s: 'ver', t: 'Confirmar en el plano' };
+  if (P.de === 'dos') return { ...x, s: 'ver', t: 'Depende de la sección' };
   return P.de === 'v' || P.de === 't' ? { ...x, s: 'mal', t: 'No calza con el plano' } : { ...x, s: 'ver', t: 'Confirmar en el plano' };
+}
+// Largos de perno de un PF contra el plano. Dalux no siempre pone el mismo largo en el casillero 1, así que se comparan los largos y no el orden. de: igual que en pideMalla
+function pideLargos(pf, tabla) {
+  const con = C => C.filter(r => mm(r.l1) != null), solo = { ...pf, plano: '' }; let C = con(candidatas(pf, tabla)), de = 'v';
+  if (!C.length) C = con(candidatas(solo, tabla));
+  if (!C.length) { C = con(posibles(solo, vigentes(tabla, null))).filter(r => r.conf !== 'r'); de = 'hoy'; }
+  if (!vacio(pf.sec) && C.some(r => nSec(r.sec) === nSec(pf.sec))) C = C.filter(r => nSec(r.sec) === nSec(pf.sec));
+  else { const Q = ['p_t1', 'p_t2', 'p_ft'].reduce((s, k) => s + (mm(pf[k]) || 0), 0) / 1000, k = pf.tipo === 'Término de labor' ? 1 : pf.paradas?.length || 0, n = Q && k ? C.filter(r => +r.n && Q === r.n * k) : []; if (n.length) return { C: C.filter(r => !+r.n || n.includes(r)), T: C, de: de === 'v' && n.every(r => r.conf === 'r') ? 'r' : de }; }
+  return C.length ? { C, T: C, de: de === 'v' && C.every(r => r.conf === 'r') ? 'r' : de } : null;
+}
+const juegoP = r => [...new Set([mm(r.l1), mm(r.l2)].filter(x => x > 0))].sort((a, b) => b - a), dicelo = (L, f) => L.map(x => fmt(x, 1)).join(' y ') + ' m' + (f ? ' más fibra' : '');
+function largosPF(pf, tabla) {
+  const va = (l, t) => !noAplica(pf[l]) && mL(pf[l]) > 0 && mm(pf[t]) !== 0 ? mL(pf[l]) : null, L = [...new Set([va('p_l1', 'p_t1'), va('p_l2', 'p_t2')].filter(Boolean))].sort((a, b) => b - a), fb = mm(pf.p_ft) > 0 || pf.p_fib === 'SI' && !(mm(pf.p_ft) === 0);
+  const i = L.length ? dicelo(L, fb) : '', q = pideLargos(pf, tabla), igual = (a, b) => a.join() === b.join(); if (!q) return { P: null, i, s: i ? 'np' : 'fa', t: i ? 'Falta el dato del plano' : 'Faltan los largos' };
+  const T = [...new Set(q.C.map(r => dicelo(juegoP(r), r.fibra)))], f = q.C.find(r => igual(juegoP(r), L) && !!r.fibra === fb), todos = [...new Set(q.C.flatMap(juegoP))].sort((a, b) => b - a);
+  const P = { t: f ? dicelo(juegoP(f), f.fibra) : T.join(' o '), f: f || (T.length === 1 ? q.C[0] : null), de: q.de }, x = { P, i };
+  if (!i) return { ...x, s: 'fa', t: 'Faltan los largos' };
+  if (f || (T.length > 1 && igual(todos, L) && (!fb || q.C.some(r => r.fibra)))) return { ...x, s: 'ok', t: '✓ Bien' }; // el tramo puede pasar por dos secciones
+  if (q.T.some(r => igual(juegoP(r), L) && !!r.fibra === fb)) return { ...x, s: 'ver', t: 'Ese largo es de otra sección' };
+  if (q.de === 'v') { const w = posibles({ ...pf, plano: '' }, tabla.filter(r => r.plano && q.C.some(c => c.plano !== r.plano && planoBase(c.plano) === planoBase(r.plano)) && !(fechaRige(pf) && fecha(r.rige) > fechaRige(pf)))).find(r => mm(r.l1) != null && igual(juegoP(r), L)); return w ? { ...x, s: 'ver', t: 'Lo pedía una versión anterior' } : { ...x, s: 'mal', t: 'No calza con el plano' }; }
+  return { ...x, s: 'ver', t: q.de === 'hoy' ? 'Distinto al plano de hoy' : 'Confirmar en el plano' };
 }
 // Instalación de la malla: Dalux la escribe "Malla Gradiente / Gradiente"; aquí se guarda siempre igual
 function instala(v) {
