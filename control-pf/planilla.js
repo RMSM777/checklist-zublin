@@ -152,6 +152,7 @@ function deduce(pf, v, z) {
   return { P, b: v.b };
 }
 // Devuelve { tipo: nuevo|completa|igual|no, C: cambios, avisos, choques }. Nunca pisa un dato ya escrito.
+const undec = x => x % 100 === 0, mismoPK = (a, b) => a === b || (a != null && b != null && (undec(a) || undec(b)) && Math.abs(a - b) < 100);
 function planear(L, pf, ocupadas = {}) {
   const n = nPF(pf.pf), h = hojaDe(L, pf.labor), A = [], X = [], C = [], no = m => ({ tipo: 'no', m, C: [], avisos: A, choques: X, h });
   if (!/^\d+$/.test(n)) return no('Falta el número de PF.');
@@ -177,7 +178,7 @@ function planear(L, pf, ocupadas = {}) {
     if (!P.length); else if (b.P.length !== P.length) X.push(`La planilla tiene ${b.P.length} filas y el PF tiene ${P.length} paradas.`);
     else P.forEach((p, i) => { const q = b.P[i], w = nPar(p), t = 'Parada ' + (p.n || i + 1);
       if (typeof w === 'number' ? num(q.n) !== w * 1000 : q.n != null && typeof q.n === 'number') X.push(`${t}: en la planilla es la ${q.n ?? '(vacía)'} (fila ${q.r}).`);
-      if (num(q.pk) !== mm(p.pk)) X.push(`${t}: PK ${typeof q.pk === 'number' ? fmt(num(q.pk), 1) : q.pk ?? 'vacío'} en la planilla y ${p.pk} en el PF (fila ${q.r}).`);
+      if (!mismoPK(num(q.pk), mm(p.pk))) X.push(`${t}: PK ${typeof q.pk === 'number' ? fmt(num(q.pk), 1) : q.pk ?? 'vacío'} en la planilla y ${p.pk} en el PF (fila ${q.r}).`);
       const s = JSON.stringify; if (!Object.keys(q.b).length) for (const j in LT[i].b) pon(k.per[j], q.r, LT[i].b[j], 'Pernos'); else if (!sinB && s(q.b) !== s(LT[i].b)) X.push(`${t}: los pernos no son iguales. Planilla ${resumen(q.b)}; PF ${resumen(LT[i].b)} (fila ${q.r}).`); });
     if (!esPF(b.fol)) A.push(`En la planilla el folio está escrito "${b.fol}". Confirma que sea el PF ${n} y no la numeración antigua en papel.`);
     return { tipo: C.length ? 'completa' : 'igual', C, avisos: A, choques: X, h, r1: b.r1, r2: b.r2, n, pf };
@@ -232,6 +233,7 @@ function pegado(q) { // tramos rectangulares que no pisan nada
 }
 
 // ---------- 4. revisión de la planilla ----------
+// El PK de cada parada se anota con un decimal; solo el PK inicial y el final llevan dos. Menos de 10 cm entre ambos es redondeo, no error
 function auditar(L, tabla) {
   const O = [], di = (h, r, g, id, t, x) => O.push({ h: h.nombre, r, g, t, k: [h.nombre, g, id].join('|'), ...x }), guias = {}, folios = {}; const F = v => typeof v === 'number' ? fmt(num(v)) : v ?? 'vacío';
   for (const h of L.H) {
@@ -250,10 +252,10 @@ function auditar(L, tabla) {
       for (const [c, t] of [['fecha', 'fecha'], ['malla', 'm² de malla'], ['g2', 'N° de guía'], ['m2', 'm³']]) if (k[c] && b[c] == null) di(h, b.r1, 'Falta ' + c, nom, `${nom}: no tiene ${t}.`, { ref: colL(k[c]) + b.r1 });
       for (const c of ['ms', 'm2', 'malla']) if (typeof b[c] === 'string' && !na0(b[c])) di(h, b.r1, 'Suma', `${nom} ${c} ${b[c]}`, `${nom}: ${colL(k[c])}${b.r1} dice "${b[c]}" como texto, así que no entra en el total.`);
       for (const c of ['gs', 'g2']) for (const g of String(b[c] ?? '').match(/\d{5,}/g) || []) (guias[g] ||= []).push([h, b.r1, nom, colL(k[c])]);
-      if (!T) for (const p of b.P) { const q = num(p.pk); if (q != null && typeof p.pk === 'number' && a != null && z != null && z > a && typeof p.n === 'number' && (q < a || q > z)) di(h, p.r, 'PK', `${nom} parada ${p.n} ${q}`, `${nom}: la parada ${p.n} está en ${F(p.pk)}, fuera del tramo ${F(b.pki)} a ${F(b.pkf)}.`); }
+      if (!T) for (const p of b.P) { const q = num(p.pk); if (q != null && typeof p.pk === 'number' && a != null && z != null && z > a && typeof p.n === 'number' && (q < a || q > z) && !mismoPK(q, q < a ? a : z)) di(h, p.r, 'PK', `${nom} parada ${p.n} ${q}`, `${nom}: la parada ${p.n} está en ${fmt(q, 1)}, fuera del tramo ${F(b.pki)} a ${F(b.pkf)}.`); }
       for (const p of b.P) {
         if (typeof p.n === 'number' && pa) { if (p.n !== pa.n + 1) di(h, p.r, 'Parada', `${nom} ${pa.n} ${p.n}`, `${nom}: viene la parada ${p.n} después de la ${pa.n}.`); }
-        if (!T && typeof p.n === 'number' && pa && typeof p.pk === 'number' && num(p.pk) - pa.k !== PASO) di(h, p.r, 'Parada', `${nom} ${p.n} a ${num(p.pk) - pa.k}`, `${nom}: la parada ${p.n} está a ${fmt(num(p.pk) - pa.k)} m de la anterior.`);
+        if (!T && typeof p.n === 'number' && pa && typeof p.pk === 'number' && num(p.pk) - pa.k !== PASO && !(undec(pa.k) !== undec(num(p.pk)) && Math.abs(num(p.pk) - pa.k - PASO) < 100)) di(h, p.r, 'Parada', `${nom} ${p.n} a ${num(p.pk) - pa.k}`, `${nom}: la parada ${p.n} está a ${fmt(num(p.pk) - pa.k, 1)} m de la anterior.`);
         if (typeof p.n === 'number' && typeof p.pk === 'number') pa = { n: p.n, k: num(p.pk) };
         const b0 = B[0]; if (p.plano && b0.plano && String(p.plano).trim() !== String(b0.plano).trim()) di(h, p.r, 'Plano', `${nom} ${p.n} ${p.plano}`, `${nom}: el plano dice ${String(p.plano).trim()} y la hoja parte con ${String(b0.plano).trim()}.`);
         if (p.sub && b0.sub && p.sub !== b0.sub) di(h, p.r, 'Plano', `${nom} ${p.n} ${p.sub}`, `${nom}: el subsistema dice ${p.sub} y la hoja parte con ${b0.sub}.`);
