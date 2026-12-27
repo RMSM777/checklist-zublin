@@ -522,6 +522,22 @@ const ficha = (pf, conFuente = true) => {
   }
   return L.join('\n');
 };
+// Qué instalación de malla pide el plano para un PF. de: v = su versión, r = su versión pero por verificar, hoy = lámina vigente hoy, t = regla del término
+function pideMalla(pf, tabla) {
+  const una = C => C.length && C.every(r => r.malla && r.malla === C[0].malla) ? C[0] : null, f0 = vacio(pf.sec) ? deducida(pf, tabla) : filaDe(pf, tabla), f = f0?.malla ? f0 : una(candidatas(pf, tabla));
+  if (f) return { m: MALLAS[f.malla], f, de: f.conf === 'r' ? 'r' : 'v' };
+  const C = posibles({ ...pf, plano: '' }, vigentes(tabla, null)).filter(r => r.conf !== 'r'), g = una(C); if (g) return { m: MALLAS[g.malla], f: g, de: 'hoy' };
+  return pf.tipo === 'Término de labor' ? { m: MALLAS.P, f: null, de: 't' } : null;
+}
+function mallaPF(pf, tabla) {
+  const P = pideMalla(pf, tabla), i = pf.m_inst, x = { P, i };
+  if (pf.m_ap === 'NO') return { ...x, s: 'na', t: 'No lleva malla' };
+  if (vacio(i)) return { ...x, s: 'fa', t: 'Falta anotar la malla' };
+  if (!P) return { ...x, s: 'np', t: 'Falta el dato del plano' };
+  if (i === P.m) return { ...x, s: 'ok', t: '✓ Bien' };
+  if (!Object.values(MALLAS).includes(i)) return { ...x, s: 'ver', t: 'Confirmar en el plano' };
+  return P.de === 'v' || P.de === 't' ? { ...x, s: 'mal', t: 'No calza con el plano' } : { ...x, s: 'ver', t: 'Confirmar en el plano' };
+}
 // Instalación de la malla: Dalux la escribe "Malla Gradiente / Gradiente"; aquí se guarda siempre igual
 function instala(v) {
   const n = norm(v), G = (n.match(/GRAD/g) || []).length, A = (n.match(/ACOD/g) || []).length, P = (n.match(/PISO/g) || []).length;
