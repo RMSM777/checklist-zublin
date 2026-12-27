@@ -104,7 +104,7 @@ function posibles(pf, tabla) {
 }
 // Paradas del PF anterior y de este en una sola lista, con el salto de número y de PK entre una y otra. No completa nada: solo muestra lo anotado
 function seguidas(pf, prev) {
-  const de = (p, q) => (p?.paradas || []).map((x, i) => ({ q, pf: nPF(p.pf), n: String(x.n ?? '').trim(), k: mm(x.pk), pk: x.pk, b: x.b, cant: pernos(x.b)?.length || 0, fr: esFrente(p), i })).sort((a, b) => /^\d+$/.test(a.n) && /^\d+$/.test(b.n) ? a.n - b.n : a.i - b.i);
+  const de = (p, q) => numeros(p).map(z => [p.paradas[z.i], z.i, z]).map(([x, i, z]) => ({ q, pf: nPF(p.pf), n: String(x.n ?? '').trim(), k: z.k, pk: z.pk, b: x.b, cant: pernos(x.b)?.length || 0, fr: esFrente(p), i })).sort((a, b) => /^\d+$/.test(a.n) && /^\d+$/.test(b.n) ? a.n - b.n : a.i - b.i);
   const A = de(prev, 'a'), C = de(pf, 'c'), T = [...A, ...C];
   T.forEach((x, i) => { const y = T[i - 1]; if (!y) return; x.une = y.q !== x.q;
     const s = pf.dir === 'PK menor' ? -1 : 1; if (x.fr || y.fr) { x.libre = 1; return; }
@@ -114,7 +114,9 @@ function seguidas(pf, prev) {
   return { T, A: A.length, C: C.length, malas: malas.length, sinDato: sinDato.length };
 }
 // Hacia dónde avanza la labor según sus propias filas: Dalux numera de a uno hacia adelante, así que si el PK baja mientras el número sube, avanza a PK menor
-const numeros = p => (p?.paradas || []).map((x, i) => ({ i, n: /^\d+$/.test(String(x.n ?? '').trim()) ? +x.n : null, k: mm(x.pk) }));
+// El PK de una parada se anota y se muestra con un decimal, como en Dalux (Rodrigo, 27-12-2026). Solo llevan dos el PK inicial, el final y el frente, que es el PK final
+const k1 = k => k == null || k !== k ? k : Math.round(k / 100) * 100, pk1 = v => { const k = mm(v); return k == null || k !== k ? v : fmt(k1(k), 1); };
+const numeros = p => { const fr = !!p && (esFrente(p) || cierre(p)); return (p?.paradas || []).map((x, i) => { const e = fr || /FRENTE|TERMINO/.test(norm(x.n)); return { i, n: /^\d+$/.test(String(x.n ?? '').trim()) ? +x.n : null, k: e ? mm(x.pk) : k1(mm(x.pk)), pk: e ? x.pk : pk1(x.pk) }; }); };
 const esFrente = p => p?.tipo === 'Término de labor' || (mm(p?.pkIni) != null && mm(p?.pkIni) === mm(p?.pkFin));
 // Último avance que se cierra como frente: una sola parada escrita FRENTE o TÉRMINO y menos de 1,2 m, donde no cabe otra fila (Rodrigo, 25-12-2026)
 const cierre = p => { const a = mm(p?.pkIni), b = mm(p?.pkFin); return p?.paradas?.length === 1 && /FRENTE|TERMINO/.test(norm(p.paradas[0].n)) && a != null && b != null && Math.abs(b - a) < PASO; };
@@ -393,8 +395,8 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
     L.forEach((x, i) => {
       if (x.k == null) { raro = 1; return malK(x, 'Falta el PK.'); }
       if (!lee(x)) { raro = 1; return malK(x, `PK mal escrito: "${P[x.i].pk}".`); }
-      const f = a != null && x.k < a ? a - x.k : b != null && x.k > b ? x.k - b : 0; // las paradas se anotan con un decimal: hasta 9 cm puede ser redondeo
-      if (f) { raro = 1; const d = `PK ${fmt(x.k, 1)} queda fuera del tramo ${fmt(a) || '(vacío)'} a ${fmt(b) || '(vacío)'}`; f < 100 ? ver(4, q(x), `${d} por ${fmt(f)} m. Puede ser el redondeo a un decimal: confírmalo.`) : malK(x, d + '.'); }
+      const f = a != null && x.k < a ? a - x.k : b != null && x.k > b ? x.k - b : 0; // hasta 10 cm del borde se acepta: es el redondeo a un decimal
+      if (f > BORDE) { raro = 1; malK(x, `PK ${fmt(x.k, 1)} queda fuera del tramo ${fmt(a) || '(vacío)'} a ${fmt(b) || '(vacío)'}.`); }
     });
     const pasos = term || !con ? [] : L.slice(1).map((x, i) => [x, L[i]]).filter(([x, y]) => lee(x) && lee(y)).map(([x, y]) => [x, y, (x.k - y.k) * sg]);
     if (pasos.length && pasos.every(([, , d]) => d === -PASO)) ver(4, 'Sentido de avance', `Los números suben y el PK ${menor ? 'también sube' : 'baja'}: eso es avanzar hacia ${menor ? 'PK mayor' : 'PK menor'}. Revisa "Avanza hacia".`);
@@ -472,7 +474,7 @@ function crear(prev, o, next, tabla) {
   if (fila) { if (fila.l1) pf.p_l1 = fila.l1; if (!I) pf.p_l2 = fila.l2 || 'No aplica'; if (fila.malla) pf.m_inst = MALLAS[fila.malla]; }
   if (I) Object.assign(pf, { p_l1: pf.p_l1 || '3,5', p_l2: 'No aplica', p_fib: 'SI', p_fl: '2,5' }); else pf.p_fib ||= 'NO';
   // Paradas
-  const fp = mm(menor ? prev.pkIni : prev.pkFin), pv0 = (prev.paradas || []).map(p => ({ n: +p.n, k: mm(p.pk), b: p.b })).filter(p => p.n > 0 && p.k > 0), pvD = pv0.filter(p => !(fp > 0) || (menor ? fp - p.k : p.k - fp) <= BORDE), pv = (pvD.length ? pvD : pv0).sort((x, y) => x.k - y.k);
+  const fp = mm(menor ? prev.pkIni : prev.pkFin), pv0 = numeros(prev).map(z => ({ n: z.n, k: z.k, b: prev.paradas[z.i].b })).filter(p => p.n > 0 && p.k > 0), pvD = pv0.filter(p => !(fp > 0) || (menor ? fp - p.k : p.k - fp) <= BORDE), pv = (pvD.length ? pvD : pv0).sort((x, y) => x.k - y.k);
   const u = pv.length && (o.ultV ?? (baja < 0 ? Math.min : Math.max)(...pv.map(p => p.n))), lim = mm(menor ? pf.pkIni : pf.pkFin);
   const pk = i => menor ? pv[0].k - PASO * i : pv[pv.length - 1].k + PASO * i;
   let c = +o.paradas || 0;
@@ -527,7 +529,7 @@ const ficha = (pf, conFuente = true) => {
   let g0 = ''; const L = ['PF: ' + (nPF(pf.pf) || '(lo asigna Dalux)')];
   for (const { k, l } of CAMPOS) {
     if (k === 'pf' || (k.startsWith('x_') && (!conFuente || vacio(pf[k])))) continue;
-    const g = l.split(' / ')[0]; if (g !== g0) { if (g0 === 'Control de pernos') L.push(...pf.paradas.map(p => `Parada: ${p.n} | ${p.pk} | ${p.b} | ${p.o || ''}`)); L.push(''); g0 = g; }
+    const g = l.split(' / ')[0]; if (g !== g0) { if (g0 === 'Control de pernos') L.push(...pf.paradas.map((p, i) => `Parada: ${p.n} | ${numeros(pf)[i].pk} | ${p.b} | ${p.o || ''}`)); L.push(''); g0 = g; }
     L.push(`${l}: ${pf[k] ?? ''}`);
   }
   return L.join('\n');
@@ -637,11 +639,11 @@ function leer(txt) {
 // Filas de pernos que caen en el avance de un PF: parten 1,2 m después de la última del PF anterior y llegan hasta el PK donde termina el avance.
 // La que se pasa es la primera del PF siguiente (regla de Rodrigo, 25-12-2026; así están 9 de cada 10 PF completados).
 // Devuelve las que corresponden (E), lo anotado comparado una a una (X) y la próxima (sig). Hasta 10 cm del borde puede ir en cualquiera de los dos PF
-const BORDE = 100, fPk = k => fmt(k, k % 100 ? 0 : 1), fFila = x => `${x.n} en ${fPk(x.k)}`;
+const BORDE = 100, fPk = k => fmt(k1(k), 1), fFila = x => `${x.n} en ${fPk(x.k)}`;
 function cuadra(pf, prev, next, cad) {
   if (!pf || esFrente(pf) || cierre(pf)) return null;
   const s = (sentido(pf) || pf.dir) === 'PK menor' ? -1 : 1, a = mm(pf.pkIni), b = mm(pf.pkFin), v = x => x != null && x === x ? x : null, ini = v(s > 0 ? a : b), fin = v(s > 0 ? b : a);
-  const F = numeros(pf).map(x => ({ ...x, k: v(x.k) != null && x.k >= 0 ? x.k : null, pk: pf.paradas[x.i].pk, t: String(pf.paradas[x.i].n ?? '').trim() })), limpias = p => p && !esFrente(p) && !cierre(p) ? numeros(p).filter(x => x.n > 0 && x.k >= 0 && x.k != null).sort((x, y) => x.n - y.n) : [];
+  const F = numeros(pf).map(x => ({ ...x, k: v(x.k) != null && x.k >= 0 ? x.k : null, t: String(pf.paradas[x.i].n ?? '').trim() })), limpias = p => p && !esFrente(p) && !cierre(p) ? numeros(p).filter(x => x.n > 0 && x.k >= 0 && x.k != null).sort((x, y) => x.n - y.n) : [];
   if (ini != null && fin != null && (fin - ini) * s <= 0) return null;
   if (F.length > 1 && F.every(x => x.n != null)) F.sort((x, y) => x.n - y.n);
   let base = null, extra = [], salto = null; const V = limpias(prev), W = limpias(next), pe = prev && v(mm(s > 0 ? prev.pkFin : prev.pkIni));
@@ -661,7 +663,7 @@ function cuadra(pf, prev, next, cad) {
   } else
   if (!base && ini == null && fin != null && W.length && F.length) { for (let i = F.length; i > 0; i--) E.push({ n: W[0].n - i, k: W[0].k - s * PASO * i }); sig = { n: W[0].n, k: W[0].k }; base = { de: 'next' }; if (E[0].n < 1) return null; }
   else {
-    if (!base) { const f = F.find(x => x.n != null && x.k != null); if (!f || ini == null) return null; let k = f.k - (f.i === F[0].i ? 0 : s * PASO * (f.n - F[0].n)); while ((k - ini) * s < 0) k += s * PASO; while ((k - s * PASO - ini) * s >= 0) k -= s * PASO; if (F[0].n == null) return null; base = { n: F[0].n - 1, k: k - s * PASO, de: 'propia' }; }
+    if (!base) { const f = F.find(x => x.n != null && x.k != null); if (!f || ini == null) return null; let k = f.k - (f.i === F[0].i ? 0 : s * PASO * (f.n - F[0].n)); const tol = F.some(x => x.k != null && (ini - x.k) * s > 0 && (ini - x.k) * s <= 50) ? 50 : 0; /* su primera fila parte en el PK inicial, ya redondeada */ while ((k - ini) * s < -tol) k += s * PASO; while ((k - s * PASO - ini) * s >= -tol) k -= s * PASO; if (F[0].n == null) return null; base = { n: F[0].n - 1, k: k - s * PASO, de: 'propia' }; }
     let k = base.k + s * PASO, n = base.n + 1; while ((ini - k) * s > BORDE) { salto = salto || k; k += s * PASO; }
     if (fin == null) { if (!F.length) return null; for (let i = 0; i < F.length; i++, n++, k += s * PASO) E.push({ n, k }); }
     else { for (; (fin - k) * s >= 0 && E.length < 60; n++, k += s * PASO) E.push({ n, k }); if (F.length > E.length && (k - fin) * s <= BORDE && (F.some(x => x.k === k) || (base.de === 'propia' && F.length === E.length + 1))) { E.push({ n, k }); n++; k += s * PASO; } else if (E.length && F.length === E.length - 1 && (fin - E.at(-1).k) * s <= BORDE && !F.some(x => x.k === E.at(-1).k)) { E.pop(); n--; k -= s * PASO; } }
@@ -691,7 +693,7 @@ function revisarEn(pf, prev, next, tabla, lista) {
   const r = revisarEn0(pf, prev, next, tabla, lista); if (!lista || esFrente(pf) || cerrado(pf)) return r;
   const m = p => { const c = corrido(p, lista)?.pf || p, a = mm(c.pkIni), b = mm(c.pkFin); return k => a == null || b == null ? null : k >= a - BORDE && k <= b + BORDE; }, mio = m(pf), V = lista.filter(p => !p.parcial && nLab(p.labor) === nLab(pf.labor) && nPF(p.pf) !== nPF(pf.pf) && !esFrente(p));
   for (const x of numeros(pf)) { if (!(x.k >= 0) || x.k == null) continue; const o = V.find(p => numeros(p).some(y => y.k === x.k)); if (!o || (mio(x.k) && m(o)(x.k) === false)) continue; // está bien aquí: sobra en el otro
-    r.R.push({ e: 4, s: 'obs', t: 'PK repetido', d: `La fila ${pf.paradas[x.i].n || 'sin número'} está en ${pf.paradas[x.i].pk}, el mismo PK de una fila del PF-${nPF(o.pf)}. Cada PK es de una sola fila.` }); (r.mp[x.i] ||= {}).pk = 1; r.obs++; r.listo = false; }
+    r.R.push({ e: 4, s: 'obs', t: 'PK repetido', d: `La fila ${pf.paradas[x.i].n || 'sin número'} está en ${numeros(pf)[x.i].pk}, el mismo PK de una fila del PF-${nPF(o.pf)}. Cada PK es de una sola fila.` }); (r.mp[x.i] ||= {}).pk = 1; r.obs++; r.listo = false; }
   return r;
 }
 function revisarEn0(pf, prev, next, tabla, lista) {
@@ -718,7 +720,7 @@ const buscarPrev = (pf, lista) => {
 function cadena(labor, lista) {
   const bien = x => x != null && x === x && x >= 0, edad = p => +nPF(p.pf) || 1e9, P0 = lista.filter(p => !p.parcial && nLab(p.labor) === nLab(labor));
   const Q = P0.map(p => { const c = corrido(p, P0)?.pf || p, a0 = mm(c.pkIni), b0 = mm(c.pkFin), a = bien(a0) ? a0 : null, b = bien(b0) ? b0 : null, fr = esFrente(p) || !!cierre(p);
-    const F = fr ? [] : numeros(p).filter(x => bien(x.k)).map(x => ({ n: x.n, k: x.k, t: String(p.paradas[x.i].n ?? '').trim(), pk: p.paradas[x.i].pk, i: x.i, av: [] })), num = F.length && F.every(x => x.n) && new Set(F.map(x => x.n)).size === F.length;
+    const F = fr ? [] : numeros(p).filter(x => bien(x.k)).map(x => ({ n: x.n, k: x.k, t: String(p.paradas[x.i].n ?? '').trim(), pk: x.pk, i: x.i, av: [] })), num = F.length && F.every(x => x.n) && new Set(F.map(x => x.n)).size === F.length;
     F.sort(num ? (x, y) => x.n - y.n : (x, y) => x.k - y.k); let s = 0;
     for (let i = 1; i < F.length; i++) { const d = F[i].k - F[i - 1].k; if (num && Math.abs(d) <= 2 * PASO) s += Math.sign(d); else if (!num && F[i].n && F[i - 1].n) s += Math.sign(F[i].n - F[i - 1].n); }
     s = Math.sign(s); if (num && (s || (c.dir === 'PK menor' ? -1 : 1)) < 0) F.reverse(); // F queda siempre de PK menor a mayor, aunque un PK esté mal escrito
@@ -832,7 +834,7 @@ function historia(lista) {
     const Q = L.filter(p => !esFrente(p) && p.paradas?.length).map(p => ({ p, F: numeros(p) })), pasos = [];
     for (const q of Q) { q.ok = q.F.every(x => x.n != null && x.k != null && x.k === x.k); if (q.ok) { q.F.sort((x, y) => x.n - y.n); q.d = q.F.slice(1).map((x, i) => [x.n - q.F[i].n, x.k - q.F[i].k]); pasos.push(...q.d.map(d => Math.abs(d[1]))); } }
     const otro = pasos.length > 5 && pasos.filter(d => d === PASO).length < pasos.length / 2; // labor con otra separación en todas sus filas
-    const dice = q => q.F.map(x => `${q.p.paradas[x.i].n} en ${q.p.paradas[x.i].pk || 'vacío'}`).join('; ');
+    const dice = q => q.F.map(x => `${q.p.paradas[x.i].n} en ${x.pk || 'vacío'}`).join('; ');
     for (const q of Q) { if (!q.ok) { pon('fila', 9e6, [q.p], `${n(q.p)} tiene una fila con el número o el PK mal escrito: ${dice(q)}.`); continue; }
       const s = Math.sign(q.d[0]?.[1] || 1), mN = q.d.some(d => d[0] !== 1), mK = !otro && q.d.some(d => d[1] !== s * PASO); q.mal = mN || mK;
       if (q.mal) pon('fila', 8e6, [q.p], `${n(q.p)}, ${mN && mK ? 'el número no sigue y el PK no avanza 1,2 m' : mN ? 'el número no sigue' : 'el PK no avanza 1,2 m'}: ${dice(q)}.`); }

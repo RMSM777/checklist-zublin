@@ -175,7 +175,7 @@ function deduce(pf, v, z) {
   if (a == null || f == null) return { mal: 'falta el PK inicial o el final' }; if (a === f) return { mal: 'es un término de labor' };
   if (!v || typeof v.n !== 'number' || num(v.pk) == null || typeof v.pk !== 'number' || !np) return { mal: 'la última fila de la hoja no tiene parada, PK y pernos' };
   if (z == null || num(z) !== a) return { mal: `parte en ${fmt(a)} y la hoja termina en ${z == null ? 'un PK vacío' : fmt(num(z))}` };
-  const P = []; for (let k = num(v.pk) + PASO, n = v.n + 1; k < f; k += PASO) P.push({ n: String(n++), pk: fmt(k, 1), o: '' });
+  const P = []; for (let k = k1(num(v.pk)) + PASO, n = v.n + 1; k < f; k += PASO) P.push({ n: String(n++), pk: fmt(k, 1), o: '' });
   if (!P.length || num(v.pk) + PASO < a) return { mal: 'las paradas no caen dentro del tramo' };
   if (tot !== P.length * np * 1000) return { mal: `en ese tramo caben ${P.length} paradas de ${np} pernos y Dalux dice ${pf.p_t1 || 'un total vacío'}` };
   return { P, b: v.b };
@@ -189,7 +189,7 @@ function planear(L, pf, ocupadas = {}) {
   if (pz.lejos) return { ...no(''), h: undefined };
   if (!h) return no(`La planilla no tiene una hoja para ${pf.labor || 'esta labor'}. Si la labor es nueva, duplica la hoja PLANTILLA en Excel, ponle el nombre de la labor y vuelve a cargar el archivo.`);
   if (pf.parcial) return no('Es una referencia incompleta, no un PF leído de Dalux.');
-  const k = h.k, T = pf.tipo === 'Término de labor'; let ul = pz.arriba ? h.B[0] : h.B.at(-1), P = pf.paradas || [], sinB = P.length > 0 && P.every(p => vacio(p.b)), LT = P.map(p => sinB ? { b: {} } : letras(pf, p, k)), ded = null; const m = LT.find(x => x.mal); if (m) return no(`No se puede llenar: ${m.mal}.`);
+  const k = h.k, T = pf.tipo === 'Término de labor'; let ul = pz.arriba ? h.B[0] : h.B.at(-1), P = numeros(pf).map(z => ({ ...pf.paradas[z.i], pk: z.pk })), sinB = P.length > 0 && P.every(p => vacio(p.b)), LT = P.map(p => sinB ? { b: {} } : letras(pf, p, k)), ded = null; const m = LT.find(x => x.mal); if (m) return no(`No se puede llenar: ${m.mal}.`);
   for (const [c, l] of [['pkIni', 'PK inicial'], ['pkFin', 'PK final'], ['m_m2', 'm² de malla'], ['r_rec', 'm³'], ['s_rec', 'm³']]) if (Number.isNaN(mm(pf[c]))) return no(`${l} está mal escrito: "${pf[c]}".`);
   if (P.some(p => !(mm(p.pk) >= 0) || mm(p.pk) == null)) return no('Hay una parada sin PK o con el PK mal escrito.');
   const f = vacio(pf.fecha) ? null : fecha(pf.fecha); if (!vacio(pf.fecha) && !f) return no(`La fecha está mal escrita: "${pf.fecha}".`);

@@ -20,7 +20,7 @@ const cuenta = x => x && `${x.v} (${x.de === 'suma' ? 'suma' : x.de === 'plano' 
 const ctl = (k, f, v, quien) => { const hu = hueco(k, quien), h = vacio(v) ? hu : ''; const id = quien + '_' + k, a = `id="${id}" data-q="${quien}" data-k="${k}" aria-label="${esc(f[1])}${quien === 'a' ? ', PF anterior' : k.startsWith('x_') ? ', ' + f[4].toLowerCase() : ''}"`;
   if (f[2] === 's') return `<select ${a}${h ? ' class="hu"' : ''}><option value="">${hu}</option>${(vacio(v) || f[3].includes(v) ? f[3] : [...f[3], v]).map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
   return `<input ${a} value="${esc(v)}"${f[2] === 'n' ? ' inputmode="decimal"' : ''}${k === 'plano' ? ' list="lpl"' : ''}${h || /fecha/.test(k) ? ` placeholder="${h || 'dd-mm-aaaa'}"` : ''} autocomplete="off">`; };
-const filaPar = (p, i, q) => `<div class="par${q === 'a' ? ' pp' : ''}">${['n', 'pk', 'b', ...(q === 'a' ? [] : ['o'])].map(c => `<input id="${q}p${i}_${c}" data-q="${q}" data-i="${i}" data-c="${c}" value="${esc(p[c])}" aria-label="${{ n: 'N° de parada', pk: 'PK de la parada', b: 'N° de pernos', o: 'Observación' }[c]}" placeholder="${{ n: 'N°', pk: 'PK', b: '1-12', o: 'Observación' }[c]}" autocomplete="off">`).join('')}${q === 'a' ? '' : `<button data-del="${i}" aria-label="Quitar parada ${esc(p.n)}">×</button>`}</div>`;
+const filaPar = (p, i, q) => `<div class="par${q === 'a' ? ' pp' : ''}">${['n', 'pk', 'b', ...(q === 'a' ? [] : ['o'])].map(c => `<input id="${q}p${i}_${c}" data-q="${q}" data-i="${i}" data-c="${c}" value="${esc(c === 'pk' ? numeros(q === 'a' ? prev : cur)[i]?.pk ?? p[c] : p[c])}" aria-label="${{ n: 'N° de parada', pk: 'PK de la parada', b: 'N° de pernos', o: 'Observación' }[c]}" placeholder="${{ n: 'N°', pk: 'PK', b: '1-12', o: 'Observación' }[c]}" autocomplete="off">`).join('')}${q === 'a' ? '' : `<button data-del="${i}" aria-label="Quitar parada ${esc(p.n)}">×</button>`}</div>`;
 function hoja() {
   const A = prev || {};
   $('hoja').innerHTML = `<datalist id="lpl">${[...new Set(tabla.map(r => r.plano).filter(Boolean))].map(p => `<option value="${esc(p)}">`).join('')}</datalist>` + GRUPOS.map(([g, fs]) => {
@@ -89,7 +89,7 @@ function filas() {
   const sig = c.sig && c.fin != null && c.base.de !== 'next' ? `<p>La fila siguiente, ${u(c.sig)}, queda ${Math.abs(c.sig.k - c.fin) <= 100 ? 'justo en el borde' : `fuera porque el avance termina en ${fmt(c.fin)}`}. Es la primera del PF que sigue.</p>` : '';
   const vi = vieneDe(cad), rz = cad?.raiz, zi = rz?.z;
   const av = [vi ? `<div class="avi"><p><b>${esc(vi)}</b></p>${cad.giro && rz.de ? `<p>El ${n(rz.de.p)}, que está bien, llega a la fila ${u({ n: zi.n, k: zi.k })}. Desde ahí ${cad.d === cad.sv ? 'el número sube' : 'el número baja'} de a uno. Por eso aquí se cuenta desde ese PF y no desde el ${n(cad.de.p)}.</p>` : ''}<div class="fila"><button data-lab="1">Ver la labor completa</button></div></div>` : '', so ? `<p class="avi"><b>Ojo con el ${n(prev)}:</b> termina en ${fmt(c.pe)}, pero anota ${so === 1 ? 'la fila' : 'las filas'} ${jun(c.extra.map(u))}, fuera de su avance.${!c.malas && c.X.some(x => x.f && c.extra.some(z => z.k === x.f.k)) ? ` Esa fila es de este PF, que la tiene bien. El error está en el ${n(prev)}.` : ''}</p>` : '', c.salto ? `<p class="avi"><b>Ojo con el ${n(prev)}:</b> le falta una fila en ${fPk(c.salto)}, antes de donde parte este PF.</p>` : '', c.base.de === 'propia' ? '<p class="nota">No hay un PF anterior que toque a este con sus filas, así que el número de partida no se pudo comprobar.</p>' : ''].join('');
-  const pa = c.base.de === 'cad' ? c.base.q.F.map(x => ({ n: x.t, pk: x.pk, k: x.k, v: c.base.q.giro && x.n !== x.v ? x.v : 0, ult: x === cad.z })) : c.base.de === 'prev' ? [...(prev.paradas || [])].map(p => ({ n: p.n, pk: p.pk, k: mm(p.pk) })).sort((x, y) => x.n - y.n) : [], fue = p => c.extra.some(z => z.k === p.k && z.n === +p.n), C = hayP ? 4 : 3;
+  const pa = c.base.de === 'cad' ? c.base.q.F.map(x => ({ n: x.t, pk: x.pk, k: x.k, v: c.base.q.giro && x.n !== x.v ? x.v : 0, ult: x === cad.z })) : c.base.de === 'prev' ? numeros(prev).map(z => ({ n: prev.paradas[z.i].n, pk: z.pk, k: z.k })).sort((x, y) => x.n - y.n) : [], fue = p => c.extra.some(z => z.k === p.k && z.n === +p.n), C = hayP ? 4 : 3;
   const X = c.hay ? c.X : c.E.map(x => ({ e: x, f: null, vac: 1 }));
   e.innerHTML = `<h3>Filas de pernos según el avance</h3>${cab}${cal}${av}
   <table class="filas"><thead><tr><th>Debe ir</th><th>Anotado en Dalux</th>${hayP ? '<th>Pernos</th>' : ''}<th>Resultado</th></tr></thead><tbody>${pa.length ? `<tr class="cab"><th colspan="${C}">${c.base.de === 'cad' ? `${n(c.base.q.p)}, el anterior` : `${n(prev)}, el anterior. Termina en ${fmt(c.pe)}`}</th></tr>${pa.map(p => `<tr class="ant"><td>${p.v ? u({ n: p.v, k: p.k }) : ''}</td><td>${esc(p.n)} en ${esc(p.pk)}</td>${hayP ? '<td></td>' : ''}<td>${fue(p) ? '<span class="tag o">Fuera de su avance</span>' : p.v ? '<span class="tag o">Ya venía mal</span>' : p.ult || (c.base.de !== 'cad' && +p.n === c.base.n) ? '<small>Última fila: desde aquí se cuenta</small>' : ''}</td></tr>`).join('')}` : ''}
@@ -99,7 +99,7 @@ $('filas').addEventListener('click', e => { if (e.target.closest('[data-lab]')) 
 $('bIr').onclick = () => abrirPF($('bIr').dataset.id);
 // tramo a escala
 function tira() {
-  const W = $('tira').clientWidth || 700, H = 190, pr = (prev?.paradas || []).map(p => ({ n: p.n, k: mm(p.pk) })).filter(p => p.k > 0 && !cur.paradas.some(q => mm(q.pk) === p.k)).slice(-3), me = cur.paradas.map((p, i) => ({ n: p.n, k: mm(p.pk), i })).filter(p => p.k > 0);
+  const W = $('tira').clientWidth || 700, H = 190, pr = numeros(prev).map(z => ({ n: prev.paradas[z.i].n, k: z.k })).filter(p => p.k > 0 && !numeros(cur).some(q => q.k === p.k)).slice(-3), me = numeros(cur).map(z => ({ n: cur.paradas[z.i].n, k: z.k, i: z.i })).filter(p => p.k > 0);
   const a = mm(cur.pkIni), b = mm(cur.pkFin), pk = [...pr, ...me].map(p => p.k).concat([a, b].filter(x => x > 0));
   const svg = $('tira'); svg.style.display = pk.length > 1 && location.hash === '#revisar' ? '' : 'none'; if (pk.length < 2) return;
   const lo = Math.min(...pk) - 500, hi = Math.max(...pk) + 500, x = k => 8 + (k - lo) / (hi - lo) * (W - 16);
@@ -124,7 +124,7 @@ $('hoja').addEventListener('input', e => {
 $('hoja').addEventListener('change', e => { if (['pf', 'labor'].includes(e.target.dataset.k)) selectores(); });
 $('hoja').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.id === 'masC') { const u = cur.paradas.at(-1), k = u && mm(u.pk); const bj = ult?.cad?.de && ult.cad.d !== ult.cad.sv ? -1 : 1; cur.paradas.push(u ? { n: /^\d+$/.test(u.n) ? String(+u.n + bj) : '', pk: k > 0 ? fmt(k + (cur.dir === 'PK menor' ? -PASO : PASO), 1) : '', b: u.b, o: u.o } : { n: '', pk: '', b: '', o: '' }); }
+  if (b.id === 'masC') { const u = cur.paradas.at(-1), k = u && k1(mm(u.pk)); const bj = ult?.cad?.de && ult.cad.d !== ult.cad.sv ? -1 : 1; cur.paradas.push(u ? { n: /^\d+$/.test(u.n) ? String(+u.n + bj) : '', pk: k > 0 ? fmt(k + (cur.dir === 'PK menor' ? -PASO : PASO), 1) : '', b: u.b, o: u.o } : { n: '', pk: '', b: '', o: '' }); }
   else if (b.id === 'masA') { prev ||= nuevo({ labor: cur.labor }); prev.paradas.push({ n: '', pk: '', b: '', o: '' }); }
   else if (b.dataset.del) cur.paradas.splice(+b.dataset.del, 1);
   tocado = true; hoja(); evalua(); borrador();
@@ -135,7 +135,7 @@ $('selPrev').onchange = e => { prev = clon(porId(e.target.value) || null); hoja(
 $('selNext').onchange = e => { next = clon(porId(e.target.value) || null); evalua(); borrador(); };
 
 // segunda lectura
-const critCampos = () => [...CAMPOS.filter(c => CRIT.includes(c.k) && !vacio(cur[c.k])).map(c => [c.k, c.l, critVal(cur, c.k)]), ...cur.paradas.map((p, i) => ['pp' + i, `PK de la parada ${p.n || i + 1}`, mm(p.pk)])];
+const critCampos = () => [...CAMPOS.filter(c => CRIT.includes(c.k) && !vacio(cur[c.k])).map(c => [c.k, c.l, critVal(cur, c.k)]), ...cur.paradas.map((p, i) => ['pp' + i, `PK de la parada ${p.n || i + 1}`, numeros(cur)[i].k])];
 function segunda() { $('seg').innerHTML = critCampos().map(([k, l]) => `<label>${esc(l)}<input id="s2_${k}" autocomplete="off"></label>`).join(''); $('segR').textContent = ''; }
 $('dSeg').addEventListener('toggle', () => $('dSeg').open && segunda());
 $('bSeg').onclick = () => {
