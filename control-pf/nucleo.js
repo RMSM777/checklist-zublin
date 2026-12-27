@@ -232,7 +232,7 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
     } else if (!hoyR.length && !fx && !f && aqui.some(r => r.fin && +fecha(r.fin) === +fecha(pf.creada))) rut(2, 'Plano', `Declara ${corto(pf.plano)}. Se creó el mismo día en que empezó a regir el plano nuevo, así que puede ir con el anterior.`);
     else if (!hoyR.length && aqui.some(r => r.fin)) ver(2, 'Plano', `Declara ${corto(pf.plano)}, que se usó en ${pf.labor} hasta el ${aqui.find(r => r.fin).fin}. Según ${cual} corresponde ${[...new Set(cand.map(r => corto(r.plano)))].join(' o ')}. Si se ejecutó antes, anota la fecha de ejecución.`);
     else if (!hoyR.length && mism.some(r => vig.includes(r))) ver(2, 'Plano', `La ${corto(mism.find(r => vig.includes(r)).plano)}, que regía para ${cual}, no incluye ${pf.labor}. Puede estar pendiente en el plano: confírmalo.`);
-    else if (!hoyR.length) ver(2, 'Versión del plano', `La tabla no tiene una versión de ${corto(pf.plano)} para ${cual}. La más antigua ${desde(aqui.filter(r => r.rige).sort((x, y) => fecha(x.rige) - fecha(y.rige))[0])}.`);
+    else if (!hoyR.length) rut(2, 'Versión del plano', `La tabla no tiene una versión de ${corto(pf.plano)} para ${cual}. La más antigua ${desde(aqui.filter(r => r.rige).sort((x, y) => fecha(x.rige) - fecha(y.rige))[0])}.`);
     else {
       const v = planoVer(pf.plano), vs = [...new Set(hoyR.map(r => planoVer(r.plano)))], vt = Math.max(...vs.map(x => x ?? -1)), rg = hoyR.find(r => planoVer(r.plano) === v) || hoyR[0];
       if (v == null) (cerrado(pf) ? rut : ver)(2, 'Versión del plano', `${pf.plano} no indica versión.${vt >= 0 ? ` Para ${cual} corresponde la _${vt}.` : ' Confírmala en Box.'}`);
@@ -314,8 +314,9 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
     else if (fib && vacio(pf.sec) && sin('sec')) falta('sec', 4, 'Pernos de fibra según sección'); else if (fib) ver(4, 'Pernos de fibra', `Marca pernos de fibra en sección ${pf.sec || 'sin indicar'}. En la tabla solo la sección I los lleva.`);
     if (fila && mm(fila.l2) != null && !giro) vacio(pf.p_l2) && sin('p_l2') ? falta('p_l2', 4, 'Largo perno 2') : conPlano(4, 'p_l2', 'Largo perno 2', l2x, 'l2', ' m');
   }
-  if (LG?.P && LG.i) { const d = `Tiene ${LG.i} y el plano pide ${LG.P.t}${LG.P.f ? ` (sección ${LG.P.f.sec}, ${corto(LG.P.f.plano)})` : ''}.`;
-    if (LG.s === 'ok') ok(4, 'Largo de pernos', d); else if (LG.s === 'mal') { mal.p_l1 = 1; obs(4, 'Largo de pernos', d); } else if (LG.s === 'ver') ver(4, 'Largo de pernos', d + (LG.P.de === 'hoy' ? ' Es el plano de hoy; el de su fecha no está cargado.' : ' Dato por verificar en el plano.')); }
+  if (LG?.s === 'nc') rut(4, 'Largo de pernos', `Tiene ${LG.i}. No está cargado el plano que regía en su fecha, así que no se compara con el de hoy.`);
+  else if (LG?.P && LG.i) { const d = `Tiene ${LG.i} y el plano pide ${LG.P.t}${LG.P.f ? ` (sección ${LG.P.f.sec}, ${corto(LG.P.f.plano)})` : ''}.`;
+    if (LG.s === 'ok') ok(4, 'Largo de pernos', d); else if (LG.s === 'mal') { mal.p_l1 = 1; obs(4, 'Largo de pernos', d); } else if (LG.s === 'ver') ver(4, 'Largo de pernos', d + ' Dato por verificar en el plano.'); }
   if (/APLICA/.test(norm(pf.p_l2)) && mm(pf.p_t2) > 0) { mal.p_l2 = 1; obs(4, 'Largo perno 2', `Dice "${pf.p_l2}" y tiene ${fmt(mm(pf.p_t2), 0)} pernos anotados.`); }
   if (l1 != null && l1 === l2x && mm(pf.p_t2) > 0) ver(4, 'Largo 1 y Largo 2', `Los dos dicen ${fmt(l1, 0)} m. Si son del mismo largo, van juntos en Largo 1.`);
   if (t1 != null && t2 != null && tot != null && t1 === t1 && t2 === t2 && tot === tot)
@@ -540,9 +541,12 @@ function pideMalla(pf, tabla) {
   const D = [candidatas(pf, tabla), C].find(X => X.some(r => r.malla)), K = D ? D.filter((r, i) => r.malla && D.findIndex(y => y.malla === r.malla) === i) : []; // el tramo puede pasar por dos secciones: se muestran las dos y se confirma
   return K.length > 1 ? { m: K.map(r => `${MALLAS[r.malla]} (sección ${r.sec})`).join(' o '), f: null, de: 'dos' } : null;
 }
+// Cada PF se compara solo con el plano que regía en su fecha (Rodrigo, 27-12-2026). Si ese plano no está cargado no se compara ni se advierte nada: la revisión anterior pudo pedir otra cosa
+const NC = { s: 'nc', t: 'No se compara' }, sinSuPlano = (pf, P, vac) => P?.de === 'hoy' && !(vac && !cerrado(pf));
 function mallaPF(pf, tabla) {
   const P = pideMalla(pf, tabla), i = pf.m_inst, x = { P, i };
   if (pf.m_ap === 'NO') return { ...x, s: 'na', t: 'No lleva malla' };
+  if (sinSuPlano(pf, P, vacio(i))) return { ...x, ...NC };
   if (vacio(i)) return { ...x, s: 'fa', t: 'Falta anotar la malla' };
   if (!P) return { ...x, s: 'np', t: 'Falta el dato del plano' };
   if (i === P.m) return { ...x, s: 'ok', t: '✓ Bien' };
@@ -565,11 +569,12 @@ function largosPF(pf, tabla) {
   const i = L.length ? dicelo(L, fb) : '', q = pideLargos(pf, tabla), igual = (a, b) => a.join() === b.join(); if (!q) return { P: null, i, s: i ? 'np' : 'fa', t: i ? 'Falta el dato del plano' : 'Faltan los largos' };
   const T = [...new Set(q.C.map(r => dicelo(juegoP(r), r.fibra)))], f = q.C.find(r => igual(juegoP(r), L) && !!r.fibra === fb), todos = [...new Set(q.C.flatMap(juegoP))].sort((a, b) => b - a);
   const P = { t: f ? dicelo(juegoP(f), f.fibra) : T.join(' o '), f: f || (T.length === 1 ? q.C[0] : null), de: q.de }, x = { P, i };
+  if (sinSuPlano(pf, P, !i)) return { ...x, ...NC };
   if (!i) return { ...x, s: 'fa', t: 'Faltan los largos' };
   if (f || (T.length > 1 && igual(todos, L) && (!fb || q.C.some(r => r.fibra)))) return { ...x, s: 'ok', t: '✓ Bien' }; // el tramo puede pasar por dos secciones
   if (q.T.some(r => igual(juegoP(r), L) && !!r.fibra === fb)) return { ...x, s: 'ver', t: 'Ese largo es de otra sección' };
   if (q.de === 'v') { const w = posibles({ ...pf, plano: '' }, tabla.filter(r => r.plano && q.C.some(c => c.plano !== r.plano && planoBase(c.plano) === planoBase(r.plano)) && !(fechaRige(pf) && fecha(r.rige) > fechaRige(pf)))).find(r => mm(r.l1) != null && igual(juegoP(r), L)); return w ? { ...x, s: 'ver', t: 'Lo pedía una versión anterior' } : { ...x, s: 'mal', t: 'No calza con el plano' }; }
-  return { ...x, s: 'ver', t: q.de === 'hoy' ? 'Distinto al plano de hoy' : 'Confirmar en el plano' };
+  return { ...x, s: 'ver', t: 'Confirmar en el plano' };
 }
 // Instalación de la malla: Dalux la escribe "Malla Gradiente / Gradiente"; aquí se guarda siempre igual
 function instala(v) {
@@ -781,10 +786,22 @@ function repetidas(c) {
   const libres = c.T.map(t => new Set(todas(t).map(y => y[1].n).filter(Boolean))), dos = c.T.length > 1 && libres.some((s, i) => libres.some((w, j) => j > i && [...s].some(n => w.has(n))));
   return { pk: junta(todas(c.C), x => x.k), n: [...G.values()], frentes: dos };
 }
+// cuántos números lleva de más o de menos un PF, si todas sus filas van corridas en lo mismo
+const corridoN = q => q.F.some(x => x.n !== x.v);
+function desfase(q) { const D = new Set(q.F.map(x => x.n == null || x.v == null ? null : x.n - x.v)), d = [...D][0]; return D.size !== 1 || !d ? '' : `${Math.abs(d)} ${Math.abs(d) === 1 ? 'número' : 'números'} ${d > 0 ? 'adelante' : 'atrás'}`; }
+// primer PF de la seguidilla que viene con el número corrido
+const naceEn = q => { while (q.de && corridoN(q.de)) q = q.de; return q; };
+// el número entre dos PF que se tocan: dice si salta, cuál debía seguir y quién lo lleva mal. a es el de PK menor
+function saltoEntre(a, b, libre) {
+  if (a.giro || b.giro || !a.F.length || !b.F.length) return null; const x = a.F.at(-1), y = b.F[0]; if (x.n == null || y.n == null || x.mk || y.mk) return null;
+  const m = libre ? 1 : Math.round((y.k - x.k) / PASO); if (y.n - x.n === m * b.sv || y.n - x.n === m * a.sv) return null;
+  const alReves = a.de === b, de = alReves ? b : a, q = alReves ? a : b, z = alReves ? y : x, f = alReves ? x : y;
+  return { de, q, z: z.n, f: f.n, debe: z.n + m * q.sv * (alReves ? -1 : 1), igual: m === 0, tipo: q.de !== de ? 'junta' : corridoN(q) ? 'corte' : corridoN(de) ? 'retoma' : 'junta' };
+}
 // aviso corto para un PF cuando el error nació en uno anterior
 function vieneDe(cad) {
   if (!cad?.raiz || cad.raiz.p === cad.p) return ''; const r = `PF-${nPF(cad.raiz.p.pf)}`;
-  return cad.giro ? `El error viene de más atrás: la numeración de la labor se corta en el ${r}.` : cad.est === 'arrastra' ? `Este PF sigue bien al anterior, pero la numeración de la labor viene corrida desde el PF-${nPF(cad.cortes.at(-1).p.pf)}.` : '';
+  return cad.giro ? `El error viene de más atrás: la numeración de la labor se corta en el ${r}.` : cad.est === 'arrastra' ? `Este PF sigue al anterior, pero la numeración de la labor viene corrida desde el PF-${nPF(naceEn(cad).p.pf)}.${desfase(cad) ? ` Va ${desfase(cad)}.` : ''}` : '';
 }
 
 // ---------- toda la labor a la vez ----------
