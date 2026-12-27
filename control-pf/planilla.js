@@ -181,7 +181,7 @@ function deduce(pf, v, z) {
   return { P, b: v.b };
 }
 // Devuelve { tipo: nuevo|completa|igual|no, C: cambios, avisos, choques }. Nunca pisa un dato ya escrito.
-const undec = x => x % 100 === 0, mismoPK = (a, b) => a === b || (a != null && b != null && (undec(a) || undec(b)) && Math.abs(a - b) < 100);
+const mismoPK = (a, b) => a === b || (a != null && b != null && Math.abs(a - b) < 100), un = x => fmt(Math.round(x / 100) * 100, 1); // un(): PK de parada, siempre con un decimal
 function planear(L, pf, ocupadas = {}) {
   const n = nPF(pf.pf), pz = plazaDe(L, pf), h = pz.h, A = [], X = [], C = [], no = m => ({ tipo: 'no', m, C: [], avisos: A, choques: X, h });
   if (!/^\d+$/.test(n)) return no('Falta el número de PF.');
@@ -297,10 +297,10 @@ function auditar(L, tabla) {
       for (const [c, t] of [['fecha', 'fecha'], ['malla', 'm² de malla'], ['g2', 'N° de guía'], ['m2', 'm³']]) if (k[c] && b[c] == null) di(h, b.r1, 'Falta ' + c, nom, `${nom}: no tiene ${t}.`, { ref: colL(k[c]) + b.r1 });
       for (const c of ['ms', 'm2', 'malla']) if (typeof b[c] === 'string' && !na0(b[c])) di(h, b.r1, 'Suma', `${nom} ${c} ${b[c]}`, `${nom}: ${colL(k[c])}${b.r1} dice "${b[c]}" como texto, así que no entra en el total.`);
       for (const c of ['gs', 'g2']) for (const g of String(b[c] ?? '').match(/\d{5,}/g) || []) (guias[g] ||= []).push([h, b.r1, nom, colL(k[c])]);
-      if (!T) for (const p of b.P) { const q = num(p.pk); if (q != null && typeof p.pk === 'number' && a != null && z != null && z !== a && typeof p.n === 'number' && (q < Math.min(a, z) || q > Math.max(a, z)) && !mismoPK(q, q < Math.min(a, z) ? Math.min(a, z) : Math.max(a, z))) di(h, p.r, 'PK', `${nom} parada ${p.n} ${q}`, `${nom}: la parada ${p.n} está en ${fmt(q, 1)}, fuera del tramo ${F(b.pki)} a ${F(b.pkf)}.`); }
+      if (!T) for (const p of b.P) { const q = num(p.pk); if (q != null && typeof p.pk === 'number' && a != null && z != null && z !== a && typeof p.n === 'number' && (q < Math.min(a, z) || q > Math.max(a, z)) && !mismoPK(q, q < Math.min(a, z) ? Math.min(a, z) : Math.max(a, z))) di(h, p.r, 'PK', `${nom} parada ${p.n} ${q}`, `${nom}: la parada ${p.n} está en ${un(q)}, fuera del tramo ${F(b.pki)} a ${F(b.pkf)}.`); }
       for (const p of b.P) {
         if (typeof p.n === 'number' && pa) { if (Math.abs(p.n - pa.n) !== 1 && p.r === pa.r + 1) di(h, p.r, 'Parada', `${nom} ${pa.n} ${p.n}`, `${nom}: viene la parada ${p.n} después de la ${pa.n}.`); }
-        const sep = pa && typeof p.pk === 'number' ? Math.abs(num(p.pk) - pa.k) : null; if (!T && typeof p.n === 'number' && uno2 && sep != null && p.r === pa.r + 1 && sep !== PASO && !(undec(pa.k) !== undec(num(p.pk)) && Math.abs(sep - PASO) < 100)) di(h, p.r, 'Parada', `${nom} ${p.n} a ${num(p.pk) - pa.k}`, `${nom}: la parada ${p.n} está a ${fmt(sep, 1)} m de la anterior.`);
+        const sep = pa && typeof p.pk === 'number' ? Math.abs(num(p.pk) - pa.k) : null; if (!T && typeof p.n === 'number' && uno2 && sep != null && p.r === pa.r + 1 && sep !== PASO && !mismoPK(sep, PASO)) di(h, p.r, 'Parada', `${nom} ${p.n} a ${num(p.pk) - pa.k}`, `${nom}: la parada ${p.n} está a ${un(sep)} m de la anterior.`);
         if (typeof p.n === 'number' && typeof p.pk === 'number') pa = { n: p.n, k: num(p.pk), r: p.r };
         const b0 = B[0];
         // contra la tabla de planos
@@ -423,7 +423,7 @@ function pinta() {
   // observaciones: las de la planilla más lo que no coincide con Dalux. Lo que se puede completar va en el paso 3
   const llena = new Set(con.filter(q => q.tipo === 'completa').flatMap(q => q.C.map(x => q.h.nombre + '!' + x.ref)));
   const creada = Object.fromEntries(con.map(q => [q.n, q.pf.creada]));
-  const X = [...con.flatMap(q => q.choques.map(t => ({ h: q.h.nombre, r: q.r1 || 0, g: 'Dalux', t: `PF ${q.n}. ${t.replace('y el PF dice', 'y Dalux dice')}`, k: [q.h.nombre, 'Dalux', q.n, t.replace(/ \(([A-Z]+\d+|fila \d+)\)/g, '')].join('|') }))), ...H.filter(x => !(x.ref && llena.has(x.h + '!' + x.ref))).map(x => { const c = x.g === 'Falta fecha' && !x.papel && creada[nFol(x.t)]; return c ? { ...x, t: `${x.t} En Dalux aparece creado el ${c}; confirma si es la misma fecha.` } : x; })];
+  const X = [...con.flatMap(q => q.choques.map(t => ({ h: q.h.nombre, r: q.r1 || 0, g: 'Dalux', t: `PF ${q.n}. ${(/^(Parada|Los PK)/.test(t) ? t.replace(/\d+,\d\d(?!\d)/g, m => un(mm(m))) : t).replace('y el PF dice', 'y Dalux dice')}`, k: [q.h.nombre, 'Dalux', q.n, t.replace(/ \(([A-Z]+\d+|fila \d+)\)/g, '')].join('|') }))), ...H.filter(x => !(x.ref && llena.has(x.h + '!' + x.ref))).map(x => { const c = x.g === 'Falta fecha' && !x.papel && creada[nFol(x.t)]; return c ? { ...x, t: `${x.t} En Dalux aparece creado el ${c}; confirma si es la misma fecha.` } : x; })];
   const nH = {}; for (const x of X) if (!V.has(x.k)) nH[x.h] = (nH[x.h] || 0) + 1; for (const q of con) if (q.C.length || q.tipo === 'no') nH[q.h.nombre] = (nH[q.h.nombre] || 0) + 1;
   $('plaH').innerHTML = `<option value="">Todas las labores</option>` + L.H.map(h => `<option value="${esc(h.nombre)}"${h.nombre === hoja ? ' selected' : ''}>${esc(h.nombre)}${nH[h.nombre] ? ` (${nH[h.nombre]} por ver)` : ' (al día)'}</option>`).join('');
   const de = x => !hoja || x === hoja, mias = con.filter(q => de(q.h.nombre) && (q.C.length || q.tipo === 'no')).sort((a, b) => !a.C.length - !b.C.length || +a.n - +b.n), ok = con.filter(q => de(q.h.nombre) && !q.C.length && q.tipo !== 'no').length;
