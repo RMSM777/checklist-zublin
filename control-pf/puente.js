@@ -72,7 +72,7 @@ function junta(ruta, mio) {
   if (ruta === 'config/ultimo' && histMal) return undefined;
   if (igual(antes, suyo) || igual(mio, suyo)) return mio;
   if (/^config\/(vistos|planillaVistos)$/.test(ruta)) { const A = new Set(antes?.k), M = new Set(mio.k), S = new Set(suyo?.k); return { ...mio, k: [...new Set([...S, ...M])].filter(k => S.has(k) && M.has(k) || !A.has(k)) }; }
-  if (/^config\/(ultimo|columnas|pasar)/.test(ruta)) return mio;
+  if (/^config\/(ultimo|columnas|pasar|tronaduras)/.test(ruta)) return mio;
   if (ruta === 'config/tabla' && antes?.filas && suyo?.filas) { // cada quien cargó un plano distinto: quedan los dos
     const t = r => JSON.stringify(ord(r)), A = new Set(antes.filas.map(t)), M = new Set(mio.filas.map(t)), S = new Set(suyo.filas.map(t)), plano = r => String(r.plano).replace(/_(\d+|anterior)$/i, '');
     const toca = (X, L) => new Set([...L.filter(r => !A.has(t(r))), ...antes.filas.filter(r => !X.has(t(r)))].map(plano)), a = toca(M, mio.filas), b = toca(S, suyo.filas);
