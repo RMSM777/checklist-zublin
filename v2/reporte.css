@@ -1,0 +1,88 @@
+/* Diseño nuevo de los reportes, solo en pantalla (28-12-2026). Lo agrega v2/app.js al abrirlos
+   desde el Inicio nuevo. No toca el PDF: ese lo dibuja cada reporte con su propio código. */
+@font-face{font-family:Barlow;font-weight:400;src:url(barlow-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Barlow;font-weight:600;src:url(barlow-600.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Barlow;font-weight:700;src:url(barlow-700.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Barlow Semi Condensed";font-weight:700;src:url(barlow-semi-condensed-700.woff2) format("woff2");font-display:swap}
+html.v2{--az:#0d1526;--nar:#f5851f;--ln:#d5d8de;--t2:#565c66;--rojo:#0d1526;scroll-padding-top:16px}
+html.v2 body{margin:0!important;padding:0!important;background:#f2f3f5!important;color:#1b1d21!important;font:16px/1.4 Barlow,system-ui,sans-serif!important}
+html.v2 :is(button,input,select,textarea,label,td,th){font-family:Barlow,system-ui,sans-serif!important}
+html.v2 :is(.v2-fuera,.header-rojo,.header-contrato,.titulo,.titulo-doc,.subtitulo,.contrato,.titulo-h,.qcd-theme-toggle){display:none!important}
+html.v2 :is(.wrap,.contenedor){max-width:none!important;margin:0!important;padding:14px 14px 120px!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;overflow:visible!important;min-height:0!important}
+/* partes */
+html.v2 :is(section,.v2-caja){background:#fff;border-radius:22px;padding:18px 18px 20px!important;margin:0 0 10px!important}
+html.v2 .v2-cab{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 18px;padding:0;border:0;background:none;color:inherit;text-align:left;min-height:44px}
+html.v2 .v2-cab i{flex:none;width:36px;height:36px;border-radius:18px;background:#e0e3e8;color:#1b1d21;display:grid;place-items:center;font:700 17px "Barlow Semi Condensed",Barlow,sans-serif}
+html.v2 .v2-cab.si i,html.v2 .v2-ind .si i{background:#2e7d32;color:#fff}
+html.v2 .v2-cab span{flex:1;min-width:0}html.v2 .v2-cab b{display:block;font:700 21px/1.15 "Barlow Semi Condensed",Barlow,sans-serif}
+html.v2 .v2-cab small{font-size:14.5px;color:var(--t2)}
+html.v2 .v2-cab::after{content:"";flex:none;width:11px;height:11px;margin-right:5px;border:solid var(--t2);border-width:0 2.5px 2.5px 0;transform:translateY(3px) rotate(-135deg)}
+html.v2 .v2-cerr>.v2-cab::after{transform:translateY(-3px) rotate(45deg)}
+html.v2 .v2-fija>.v2-cab{cursor:default}html.v2 .v2-fija>.v2-cab::after{display:none}
+/* cerrada: se recorta, no se esconde, para que las firmas conserven su tamaño */
+html.v2 .v2-cerr{max-height:var(--alto,78px);overflow:hidden;padding-top:16px!important}
+/* campos */
+html.v2 .campo{margin-bottom:12px}
+html.v2 :is(.campo label,.seccion label,label.titulo-seccion,.tarjeta-participante label){font-size:15px!important;font-weight:600!important;color:#1b1d21!important;margin-bottom:5px!important}
+html.v2 :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select,textarea){min-height:48px;border:1px solid #8d939e!important;border-radius:14px!important;padding:10px 14px!important;background:#fff!important;color:#1b1d21!important;font-size:16px!important;max-width:100%}
+html.v2 textarea{min-height:84px}
+html.v2 :is(input,select,textarea,button):focus-visible{outline:3px solid var(--nar)!important;outline-offset:1px}
+html.v2 .leyenda{background:none!important;padding:0!important;margin:0 0 12px!important;font-size:15px!important;color:var(--t2)!important;border:0!important}
+html.v2 :is(.subtit,.punto-tit,h3.titulo-seccion){font:700 18px/1.2 Barlow,sans-serif!important;color:#1b1d21!important;border:0!important;padding:0!important;margin-top:14px}
+html.v2 :is(.punto-sub,.mini,.nota){font-size:14.5px;color:var(--t2)!important}
+html.v2 :is(.grid2,.grid3){gap:12px}html.v2 :is(.grid2,.grid3)>*{min-width:0}
+@media(max-width:699px){html.v2 .grid3{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))!important}html.v2 .fila-persona{flex-wrap:wrap}}
+/* filas que se agregan */
+html.v2 :is(.fila-dyn,.registro,.tarjeta-participante,.control-punto,.firmante-bloque,.foto-item,.bloque-carga,.grupo-bloque,.gcard){background:#f6f7f9!important;border:0!important;border-radius:18px!important;padding:16px!important;margin-bottom:10px!important}
+html.v2 .fila-dyn{padding-top:44px!important;position:relative}
+html.v2 .fila-dyn>.num{position:absolute;top:13px;left:16px;background:none!important;color:#1b1d21!important;font:700 16px Barlow,sans-serif!important;padding:0!important}
+html.v2 :is(.quitar,.quitar-foto){position:absolute!important;top:6px!important;right:8px!important;min-height:36px;padding:0 12px!important;border-radius:18px!important;background:#e6e8ec!important;color:#1b1d21!important;font:600 14px Barlow,sans-serif!important;border:0!important}
+/* botones */
+html.v2 :is(.btn-agregar,.btn-add,.btn-foto,.btn-file){display:flex!important;align-items:center;justify-content:center;width:100%;min-height:50px;border:0!important;border-radius:16px!important;background:#fde6d1!important;color:#5c2d00!important;font:700 16px Barlow,sans-serif!important;padding:8px 14px!important;cursor:pointer}
+html.v2 :is(.toggle,.toggle2,.toggle-si-no,.btns,.fatiga-btns,.tipo-toggle,.grupo-botones){gap:8px!important}
+html.v2 :is(.toggle,.toggle2,.toggle-si-no,.btns,.fatiga-btns,.tipo-toggle,.grupo-botones,.sino)>button{min-height:46px;border:1px solid #c3c8d1!important;border-radius:14px!important;font:600 15px Barlow,sans-serif!important}
+html.v2 :is(.toggle,.toggle2,.toggle-si-no,.grupo-botones)>button:is(.act,.activo,.sel,.on){background:#0d1526!important;color:#fff!important;border-color:#0d1526!important}
+html.v2 .acciones{gap:8px!important;flex-wrap:wrap}
+html.v2 :is(.btn-generar,.btn-pdf){min-height:54px;border-radius:18px!important;background:var(--nar)!important;color:#0d1526!important;font:700 17px Barlow,sans-serif!important;border:0!important;margin:0!important;width:100%}
+html.v2 :is(.btn-borrador,.btn-previo,.btn-secundario,.btn-limpiar,.btn-si,.btn-no,.btn-foto-quitar){min-height:46px;border-radius:14px!important;background:#e6e8ec!important;color:#1b1d21!important;font:600 15px Barlow,sans-serif!important;border:0!important}
+html.v2 .btn-si{background:#0d1526!important;color:#fff!important}
+html.v2 .link-limpiar{min-height:44px;padding:0 12px;font:600 15px Barlow,sans-serif!important;color:#1b1d21!important}
+html.v2 .dropzone{display:flex!important;flex-direction:column;align-items:center;justify-content:center;min-height:84px;margin:0 0 6px;border:2px dashed #b9743a!important;border-radius:18px!important;background:#fff8f1!important;color:#5c2d00!important;font:600 16px Barlow,sans-serif!important;padding:16px!important}
+html.v2 .dropzone.ok{border:2px solid #2e7d32!important;background:#eef7ef!important;color:#1f5a23!important}
+html.v2 canvas:is(.firma,.canvas-firma){border:1px solid #8d939e!important;border-radius:16px!important;background:#fff!important}
+/* resultados de los que trabajan con Excel */
+html.v2 .kpis{gap:8px!important;grid-template-columns:repeat(auto-fit,minmax(96px,1fr))!important}
+html.v2 .kpi{background:#f6f7f9!important;border-radius:16px!important;border-top-width:4px!important;padding:12px 8px!important}
+html.v2 .kpi .num{font:700 30px/1.1 "Barlow Semi Condensed",Barlow,sans-serif!important}html.v2 .kpi .lbl{font-size:13px!important;color:var(--t2)!important}
+html.v2 .chartbox{border-radius:18px!important}
+html.v2 :is(.banner-recuperar,.banner-borrador,.v2-ban){background:#0d1526!important;color:#fff!important;border:0!important;border-radius:20px!important;padding:16px 18px!important;margin:0 0 10px!important;font-size:16px!important}
+html.v2 .v2-ban div{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+html.v2 .v2-ban button{min-height:46px;padding:0 18px;border:0;border-radius:14px;background:#24345a;color:#fff;font:600 16px Barlow,sans-serif}html.v2 .v2-ban button:first-child{background:var(--nar);color:#0d1526}
+html.v2 .banner-recuperar :is(.btn-si,.btn-no){background:#24345a!important;color:#fff!important}html.v2 .banner-recuperar .btn-si{background:var(--nar)!important;color:#0d1526!important}
+html.v2 #selectorEmpresa{background:#fff!important;border-radius:22px;padding:14px 18px!important;margin:10px 0!important}html.v2 #selectorEmpresa label{color:var(--t2)!important;font-size:14.5px!important}
+html.v2 footer{padding:10px 0!important;color:var(--t2)!important}
+html.v2 .qcdu-fab{bottom:92px!important}
+/* avance e índice */
+.v2-av{background:#0d1526;color:#fff;margin:-14px -14px 14px;padding:4px 18px 20px;border-radius:0 0 28px 28px}
+.v2-av p{margin:10px 0 0;color:#b4c1d8;font-size:15px}.v2-av div{display:flex;gap:4px}.v2-av div i{flex:1;height:8px;border-radius:4px;background:#3a4a6d}.v2-av div i.si{background:#6fdc9b}
+.v2-ind{display:none}
+.v2-pie{position:fixed;z-index:900;left:0;right:0;bottom:0;display:flex;align-items:center;gap:12px;background:#fff;border-top:1px solid #d5d8de;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.v2-pie span{flex:1;min-width:0;font-size:14.5px;line-height:1.25;color:#1f5a23;font-weight:600}.v2-pie button{flex:none;max-width:62%;min-height:50px;padding:0 20px;border:0;border-radius:17px;background:#f5851f;color:#0d1526;font:700 16px Barlow,sans-serif}
+.v2-pie[hidden]{display:none}
+@media(min-width:700px) and (min-height:500px){
+html.v2 body{background:radial-gradient(90% 90% at 45% 40%,#1f3057 0%,#0d1526 78%) fixed #0d1526!important}
+html.v2 :is(.wrap,.contenedor){margin-left:300px!important;max-width:920px!important;padding:20px 24px 130px!important}
+html.v2 :is(section,.v2-caja){padding:24px 28px 26px!important;margin-bottom:14px!important}
+html.v2 .v2-cerr{max-height:none;overflow:visible}html.v2 .v2-cab{cursor:default}html.v2 .v2-cab::after{display:none}
+html.v2 .v2-cab b{font-size:26px}
+.v2-av{display:none}
+.v2-ind{display:flex;flex-direction:column;gap:2px;position:fixed;z-index:20;left:16px;top:20px;width:268px;max-height:calc(100vh - 120px);overflow:auto;scrollbar-width:thin;scrollbar-color:#3b4e7a transparent;padding:10px;background:rgba(22,33,58,.92);border-radius:22px;box-shadow:0 0 0 1px rgba(143,172,220,.16)}
+.v2-ind button{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:5px 12px;border:0;border-radius:14px;background:none;color:#fff;text-align:left;cursor:pointer;line-height:1.2}
+.v2-ind button i{flex:none;width:30px;height:30px;border-radius:15px;background:#dfe3ea;color:#0d1526;display:grid;place-items:center;font:700 15px "Barlow Semi Condensed",Barlow,sans-serif}
+.v2-ind b{display:block;font-size:15.5px}.v2-ind small{font-size:13.5px;color:#a9b8d2}
+.v2-ind button[aria-current=true]{background:#f5851f;color:#0d1526}.v2-ind button[aria-current=true] small{color:#0d1526}
+.v2-pie{left:324px;right:auto;width:min(872px,calc(100vw - 348px));bottom:16px;border:0;border-radius:22px;background:#16213a;box-shadow:0 14px 34px rgba(4,8,18,.5)}.v2-pie span{color:#6fdc9b}
+html.v2 .qcdu-fab{bottom:24px!important}
+html.v2 footer{color:#a9b8d2!important}}
+@media(min-width:700px) and (min-height:500px){html.v2 .fila-dyn:not(:has(.grid2,.grid3)){display:grid;grid-template-columns:1fr 1fr;gap:0 12px}html.v2 .fila-dyn>.campo:only-of-type,html.v2 .fila-dyn>.campo:has(textarea){grid-column:1/-1}}
+@media(min-width:700px) and (max-width:1000px) and (min-height:500px){html.v2 :is(.wrap,.contenedor){margin-left:236px!important;padding:16px 16px 130px!important}.v2-ind{width:212px;left:12px}.v2-pie{left:252px;width:calc(100vw - 268px)}}

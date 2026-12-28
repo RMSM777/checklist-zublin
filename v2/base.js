@@ -70,6 +70,7 @@ const CAJA = {
   get(k){ return this._('readonly', s => s.get(k)).catch(() => undefined); },
   set(k, v){ return this._('readwrite', s => s.put(v, k)).then(() => true, () => false); },
   del(k){ return this._('readwrite', s => s.delete(k)).catch(() => {}); },
+  claves(){ return this._('readonly', s => s.getAllKeys()).then(x => x || [], () => []); },
   borraTodo(){ return this._('readwrite', s => s.clear()).catch(() => {}); }
 };
 

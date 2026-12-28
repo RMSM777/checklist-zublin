@@ -41,11 +41,14 @@ const CARGA = [
     { t:'Reporte DT', u:'reporte-dt-index.html', a:[['archivo',DT_X,XL]] },
     { t:'Cambio de turno general', d:'Opcional: cuenta los DT por ti', u:'cambio-turno-general.html', a:[['fileDt',DT_X,'.xls,.html,.htm']] } ]]
 ];
-/* Reportes que todavía no guardan borrador: se pregunta antes de cerrarlos */
-const SIN_BORRADOR = /reporte-cambio-turno|informe-procesos-constructivos|listado-firmas/;
+/* Reportes que se abren con el diseño nuevo (v2/reporte.css y v2/reporte.js) y dónde guarda su borrador cada uno */
+const PIEL = /^(checklist-camioneta|reporte-|cambio-turno-general|listado-firmas|informe-procesos|caminata-avance|ic-mi-plano)/;
+const KB = { 'cambio-turno-general.html':'zublin_cambioTurno_borrador', 'checklist-camioneta.html':'qcd_borrador_checklist_camioneta', 'reporte-diario.html':'qcd_borrador_reporte_diario', 'reporte-dt-index.html':'qcd_borrador_reporte_dt', 'reporte-liberacion-frente.html':'zublin_liberacionFrente_borrador' };
+let conBorrador = new Set();
+async function leeBorradores(){ const n = new Set(); Object.keys(KB).forEach(u => { if(almacen.get(KB[u])) n.add(u); }); (await CAJA.claves()).forEach(k => { const m = /^borr\|([^|]+)\|(.+)$/.exec(k); if(m && m[2] === SB.ses.uid) n.add(m[1]); }); conBorrador = n; }
 
 /* ---------- estado ---------- */
-const S = { v:'ini', niv:'P', est:'', lab:null, hoja:'', fil:'', q:'', ubi:'', pfSel:'', li:'k' };
+const S = { v:'ini', niv:'P', est:'', lab:null, hoja:'', fil:'', q:'', ubi:'', pfSel:'', li:'k', fam:-1 };
 let PF = null, errPF = '', nombre = '', contrato = null, colas = { cam:0, rep:0 }, elegidos = {}, hayCache = {};
 const Z = { z:0, x:0, y:0 };                         /* acercamiento del plano */
 
@@ -71,7 +74,7 @@ function bitacora(){
   return `<p class="t2" style="margin:0 0 14px">Turno ${BIT.nomTurno(s.turno).toLowerCase()} del ${BIT.fmt(s.fecha)}. Lo pendiente pasa solo al turno siguiente.</p>${er ? `<p class="av">La base no aceptó ${plu(er, 'cambio', 'cambios')}. Revísalo en el libro completo.</p>` : ''}${formTarea()}${T.map(tarea).join('') || '<p class="t2" style="padding:8px 0 16px">No hay tareas en este turno.</p>'}
   <div class="fil" style="margin-top:14px"><button class="bn" data-a="hoja" data-v="cierre">Cerrar el turno</button><button class="bs" data-a="abre" data-u="bitacora-turno.html" data-t="Bitácora de turno">Ver el libro completo</button></div>`;
 }
-const reportes = () => REP.map((g, i) => `<h2 class="n"${i ? '' : ' style="margin-top:0"'}>${g[0]}</h2><div class="caj dos">${g[1].map(r => `<a class="fila" href="${r[3]}" data-a="abre" data-u="${r[3]}" data-t="${esc(r[0])}"><span class="ico">${ico(r[2])}</span><span><b>${esc(r[0])}</b><small>${esc(r[1])}</small></span></a>`).join('')}</div>`).join('');
+const reportes = () => REP.map((g, i) => `<h2 class="n"${i ? '' : ' style="margin-top:0"'}>${g[0]}</h2><div class="caj dos">${g[1].map(r => `<a class="fila" href="${r[3]}" data-a="abre" data-u="${r[3]}" data-t="${esc(r[0])}"><span class="ico">${ico(r[2])}</span><span><b>${esc(r[0])}</b><small>${esc(r[1])}</small>${conBorrador.has(r[3]) ? '<small style="color:var(--nar2);font-weight:600">Tienes un borrador guardado</small>' : ''}</span></a>`).join('')}</div>`).join('');
 function carga(){
   const usa = c => c.pf === 'excel' && PF && PF.excel ? `En uso: ${PF.excel.nombre}, ${cuando(PF.excel.cuando)}` : c.pf === 'tron' && PF && PF.tron ? `En uso: ${PF.tron.nombre || 'planilla guardada'}` : '';
   return `<p class="t2" style="margin:0 0 14px">Elige el archivo y se abre la herramienta con él ya cargado.</p>` + CARGA.map((g, i) => {
@@ -82,6 +85,17 @@ function carga(){
 }
 const fPF = p => `<button class="pf" data-a="pf" data-v="${esc(p.n)}"><span><b class="n">PF-${esc(p.n)}</b><span class="gr">${esc(p.l)}</span><b class="ch" style="color:var(--${p.e})">${EST[p.e][0]}</b></span><small>${esc(res(p))}</small></button>`;
 function motivos(){ const M = {}; enCurso().forEach(p => ['o','v','i'].forEach(k => new Set(p[k].map(y => y[0].replace(/ en el PF-.*$/, '').replace(/^(Fila|Largo perno) \d+$/, '$1'))).forEach(t => { const q = k + t; M[q] = M[q] || { k, t, n:0 }; M[q].n++; }))); return Object.values(M).sort((a, b) => b.n - a.n); }
+/* Familias de observaciones: así se lee de un vistazo qué parte del trabajo es de pernos, de shotcrete, etc. */
+const FAM = [['Shotcrete','#3987e5',/shotcrete|espesor|m³|m3|proyectad/i],['Pernos','#d95926',/fila|perno|parada|pk repetido/i],['Malla','#199e70',/malla/i],['PK','#c98500',/\bpk\b/i],['Plano','#d55181',/plano/i],['Otros','#8b96ab',/./]];
+const famDe = t => FAM.findIndex(x => x[2].test(t));
+const obsDe = p => { const u = new Set(), L = []; ['o','v','i'].forEach(k => p[k].forEach(y => { if(!u.has(k + y[0])){ u.add(k + y[0]); L.push(famDe(y[0])); } })); return L; };
+function familias(){ const N = FAM.map(() => 0), P = FAM.map(() => 0); let t = 0, c = 0; enCurso().forEach(p => { const L = obsDe(p); if(L.length) c++; L.forEach(i => { N[i]++; t++; }); new Set(L).forEach(i => P[i]++); }); return { t, c, L: FAM.map((x, i) => ({ i, t:x[0], c:x[1], n:N[i], p:P[i] })).filter(x => x.n) }; }
+const pct = (n, t) => t ? f(n / t * 100, 1) + '%' : '0%';
+/* Torta: partes [cantidad, color, nombre]; separadas por 2 px y con el dato al pasar el cursor */
+function torta(P, d, g, medio, aria){
+  const t = P.reduce((a, x) => a + x[0], 0) || 1, R = (d - g) / 2, C = 2 * Math.PI * R; let a = 0;
+  return `<div class="torta" style="width:${d}px;height:${d}px"><svg width="${d}" height="${d}" viewBox="0 0 ${d} ${d}" role="img" aria-label="${esc(aria)}">${P.filter(x => x[0]).map((x, i, L) => { const l = x[0] / t * C, h = L.length > 1 ? 2 : 0, o = a; a += l; return `<circle cx="${d / 2}" cy="${d / 2}" r="${R}" fill="none" stroke="${x[1]}" stroke-width="${g}" stroke-dasharray="${Math.max(l - h, 1)} ${C}" stroke-dashoffset="${-o}" transform="rotate(-90 ${d / 2} ${d / 2})"><title>${esc(x[2])}: ${x[0]} (${pct(x[0], t)})</title></circle>`; }).join('')}</svg><div>${medio}</div></div>`;
+}
 const sinAcceso = () => PF && !PF.acceso;
 const estadoPF = () => errPF && !PF ? `<p class="av" style="margin-top:14px">${esc(errPF)}</p>` : '';
 const cambiosTxt = () => { const c = PF && PF.cambios; if(!c) return ''; const x = []; if(c.corregidos.length) x.push(plu(c.corregidos.length, 'corregido', 'corregidos')); if(c.nuevosErr.length) x.push(plu(c.nuevosErr.length, 'con error nuevo', 'con error nuevo')); if(c.nuevos.length) x.push(plu(c.nuevos.length, 'PF nuevo', 'PF nuevos')); if(c.completados.length) x.push(plu(c.completados.length, 'completado', 'completados')); return x.join(', ') || 'Nada cambió'; };
@@ -135,7 +149,7 @@ function celular(){
       ${PF && PF.L && PF.L.length ? `<h2 class="n">Protocolos</h2><div class="caj"><button class="fila" data-a="hoja" data-v="cambios"><span class="ico">${ico('dif')}</span><span><b>Qué cambió</b><small>${cam || 'Se compara con el próximo Excel que cargues'}</small></span></button>${old ? `<button class="fila" data-a="hoja" data-v="atraso"><span class="ico">${ico('rel')}</span><span><b>Los que se quedan atrás</b><small>El PF-${esc(old.p.n)} lleva ${plu(old.d, 'día', 'días')} abierto</small></span></button>` : ''}</div>` : ''}
       <h2 class="n">Herramientas</h2><div class="herr">${[PF && PF.acceso ? ['Control PF', 'Revisar y corregir', 'chk', 1, 'abre', 'control-pf.html'] : 0, PF && PF.acceso ? ['Malla', 'm² por frente', 'mal', 1, 'abre', 'control-pf.html#malla'] : 0, ['Cargar un Excel', 'Para cada herramienta', 'sub', 0, 'ir', 'arch'], ['Piwii', 'Dudas y reportes', 'piw', 0, 'abre', 'piwii.html']].filter(Boolean).map(h => `<button class="${h[3] ? 'na' : ''}" data-a="${h[4]}" ${h[4] === 'ir' ? `data-v="${h[5]}"` : `data-u="${h[5]}" data-t="${h[0]}"`}>${ico(h[2], 26)}<span><b>${h[0]}</b><small>${h[1]}</small></span></button>`).join('')}</div>
       ${motivos().length ? `<h2 class="n">Qué está fallando en los PF</h2>${motivos().map(m => `<div class="fila" style="min-height:46px;gap:10px"><span class="pt" style="background:var(--${m.k})"></span><span>${esc(m.t)}</span><b class="n" style="font-size:20px">${m.n}</b></div>`).join('')}` : ''}
-      <p class="ch t2" style="margin-top:26px">Versión nueva en prueba. <a href="app-inicio.html">Volver a la de siempre</a></p>`;
+      <p class="ch t2" style="margin-top:26px">Versión nueva en prueba. <a href="app-inicio.html?clasica">Volver a la de siempre</a></p>`;
   } else {
     cab = `<h1 class="n">${T[S.v]}</h1>`;
     cu = S.v === 'rep' ? reportes() : S.v === 'arch' ? carga() : S.v === 'bit' ? bitacora() : `${niveles()}${sinAcceso() ? '<p class="t2" style="margin-top:12px">Tu cuenta no tiene acceso a los protocolos.</p>' : ''}<div style="margin-top:14px">${plano()}</div>`;
@@ -147,20 +161,20 @@ function celular(){
 /* ====================== tablet y computador ====================== */
 function hallados(){ const q = S.q.trim().toUpperCase(); if(!q) return ''; const H = PF && PF.L ? PF.L.filter(p => ('PF-' + p.n + ' ' + p.n + ' ' + p.l).toUpperCase().includes(q)).sort((a, b) => orden.indexOf(a.e) - orden.indexOf(b.e) || b.n - a.n).slice(0, 7) : []; return `<div class="pn halla">${H.map(p => `<button data-a="pf" data-v="${esc(p.n)}"><b class="n" style="font-size:18px">PF-${esc(p.n)}</b><span class="gr">${esc(p.l)}</span><span style="color:var(--${p.e})">${EST[p.e][0]}</span></button>`).join('') || '<p style="margin:10px 12px">No hay PF con ese texto.</p>'}</div>`; }
 function computador(){
-  const r = turno(), T = [...r.abiertas, ...r.listas], L = enCurso(), hay = PF && PF.L && PF.L.length, cam = cambiosTxt(), V = viejos();
+  const r = turno(), T = [...r.abiertas, ...r.listas], L = enCurso(), hay = PF && PF.L && PF.L.length, cam = cambiosTxt(), V = viejos(), F = familias();
   const nav = (v, t, i, u) => `<button ${u ? `data-a="abre" data-u="${u}" data-t="${t}"` : `data-a="ir" data-v="${v}" aria-pressed="${S.v === v}"`}>${ico(i)}${t}</button>`;
-  const pan = { rep:['Reportes', reportes], arch:['Cargar un Excel', carga], bit:['Bitácora del turno', bitacora] }[S.v], ver = (S.est ? L.filter(p => p.e === S.est) : L).slice().sort((a, b) => orden.indexOf(a.e) - orden.indexOf(b.e) || a.n - b.n);
+  const pan = { rep:['Reportes', reportes], arch:['Cargar un Excel', carga], bit:['Bitácora del turno', bitacora] }[S.v], ver = L.filter(p => (!S.est || p.e === S.est) && (S.fam < 0 || obsDe(p).includes(S.fam))).sort((a, b) => orden.indexOf(a.e) - orden.indexOf(b.e) || a.n - b.n);
   const quien = contrato ? contrato.codigo + (contrato.empresa_nombre ? ', ' + contrato.empresa_nombre : '') : '';
   return `<div class="gA"><header class="top">${LOGO(46)}<h1 class="n">QC Digital</h1><div class="busca"><label><span class="oc">Buscar un PF o una labor</span><input class="cam" type="search" id="q" placeholder="Buscar un PF o una labor" value="${esc(S.q)}" autocomplete="off"></label><div id="halla">${hallados()}</div></div>${!navigator.onLine || pend() ? `<button class="senal" data-a="hoja" data-v="senal">${navigator.onLine ? plu(pend(), 'cambio', 'cambios') + ' por subir' : 'Sin señal'}</button>` : ''}<div class="yo"><b>${esc(nombre)}</b><div class="ch t2">${esc(quien)}</div></div><button class="ava n" data-a="hoja" data-v="cuenta" aria-label="Mi cuenta">${esc((contrato && contrato.iniciales) || (nombre[0] || 'Q'))}</button></header>
   <nav class="rail pn" aria-label="Principal">${nav('ini', 'Plano', 'pla')}${nav('rep', 'Reportes', 'rep')}${nav('arch', 'Excel', 'sub')}${nav('bit', 'Bitácora', 'bit')}${PF && PF.acceso ? nav('', 'PF', 'chk', 'control-pf.html') + nav('', 'Malla', 'mal', 'control-pf.html#malla') : ''}${nav('', 'Piwii', 'piw', 'piwii.html')}</nav>
   <main class="mp">${niveles()}${plano()}${pan ? `<section class="pn panel"><div class="cab2" style="margin-bottom:12px"><h2 class="n">${pan[0]}</h2><button class="x" data-a="ir" data-v="ini" aria-label="Cerrar">×</button></div>${pan[1]()}</section>` : ''}</main>
-  <aside class="der pn">${hay ? `<div style="display:flex;align-items:end;gap:14px"><div class="n" style="font-size:60px;line-height:.85">${L.length}</div><div><h2 style="font-size:18px;line-height:1.2">protocolos en curso</h2><span class="t2">Excel ${PF.excel ? cuando(PF.excel.cuando) : 'cargado'}</span></div></div>${errPF ? `<p class="av" style="margin:12px 0 0">${esc(errPF)}</p>` : ''}
-    <div class="ests">${['o','v','i','k'].map(k => `<button data-a="est" data-v="${k}" aria-pressed="${S.est === k}"><span class="n" style="color:var(--${k})">${de(k).length}</span><b>${EST[k][0]}</b><small>${EST[k][1]}</small></button>`).join('')}</div>
+  <aside class="der pn">${hay ? `<div class="res">${torta(['o','v','i','k'].map(k => [de(k).length, `var(--${k})`, EST[k][0]]), 128, 17, `<b class="n" style="font-size:42px">${L.length}</b><span>en curso</span>`, 'Reparto de los protocolos en curso')}<div class="gr"><h2 style="font-size:18px;line-height:1.2">Protocolos en curso</h2><p class="t2" style="margin-top:4px">Son el <b style="color:var(--tx)">${pct(L.length, PF.L.length)}</b> de los ${PF.L.length.toLocaleString('es-CL')} del Excel ${PF.excel ? cuando(PF.excel.cuando) : 'cargado'}. El resto ya está completado.</p></div></div>${errPF ? `<p class="av" style="margin:12px 0 0">${esc(errPF)}</p>` : ''}
+    <div class="ests">${['o','v','i','k'].map(k => `<button data-a="est" data-v="${k}" aria-pressed="${S.est === k}"><span class="np"><span class="n" style="color:var(--${k})">${de(k).length}</span><span>${pct(de(k).length, L.length)}</span></span><b>${EST[k][0]}</b><small>${EST[k][1]}</small></button>`).join('')}</div>
     <button class="fila" style="border-top:1px solid var(--linea)" data-a="hoja" data-v="cambios"><span class="ico">${ico('dif')}</span><span><b>Qué cambió desde el último Excel</b><small>${cam || 'Se compara con el próximo que cargues'}</small></span></button>
-    <div class="sc gr">${ver.map(fPF).join('') || '<p class="t2" style="padding:14px 0">Ninguno.</p>'}</div>`
+    ${S.fam >= 0 ? `<button class="fila" style="min-height:48px" data-a="fam" data-v="${S.fam}"><span class="pt" style="background:${FAM[S.fam][1]}"></span><span>${plu(ver.length, 'PF', 'PF')} con fallas de <b>${FAM[S.fam][0].replace(/^[FMSO](?=[a-z])/, x => x.toLowerCase())}</b></span><b class="t2">Quitar ×</b></button>` : ''}<div class="sc gr">${ver.map(fPF).join('') || '<p class="t2" style="padding:14px 0">Ninguno.</p>'}</div>`
     : `<h2 class="n" style="font-size:26px">Protocolos</h2><p class="t2" style="margin-top:8px">${sinAcceso() ? 'Tu cuenta no tiene acceso a la revisión de protocolos.' : errPF ? esc(errPF) : PF ? 'Todavía no hay un Excel de Dalux cargado.' : 'Revisando los protocolos'}</p>${PF && PF.acceso ? '<button class="bn" style="margin-top:14px" data-a="ir" data-v="arch">Cargar el Excel</button>' : ''}`}</aside>
   <div class="pie"><section class="pn"><div class="cab"><h2>Bitácora</h2><button class="bs" data-a="hoja" data-v="cierre">Cerrar turno</button><button class="bn" data-a="ir" data-v="bit">Agregar</button></div>${T.slice(0, 3).map(t => `<button class="tt" data-a="marca" data-v="${esc(t.id)}" aria-pressed="${t.estado === 'LISTO'}"><span class="chk ${t.estado === 'LISTO' ? 'si' : ''}">✓</span><span>${esc(t.descripcion)}</span></button>`).join('') || '<p class="t2" style="padding:10px 0">No hay tareas en este turno.</p>'}${T.length > 3 ? `<button class="ch t2" data-a="ir" data-v="bit">y ${T.length - 3} más</button>` : ''}</section>
-  <section class="pn"><div class="cab"><h2>Qué está fallando en los PF</h2></div>${motivos().slice(0, 5).map(m => `<div class="mot"><span class="pt" style="background:var(--${m.k})"></span><span class="gr">${esc(m.t)}</span><b>${m.n}</b></div>`).join('') || '<p class="t2" style="padding:10px 0">Nada por mostrar.</p>'}</section>
+  <section class="pn"><div class="cab"><h2>Qué está fallando en los PF</h2></div>${F.t ? `<div class="fall">${torta(F.L.map(x => [x.n, x.c, x.t]), 100, 15, `<b class="n" style="font-size:28px">${F.t}</b><span>fallas</span>`, 'Reparto de las fallas')}<div class="gr">${F.L.map(x => `<button class="mot" data-a="fam" data-v="${x.i}" aria-pressed="${S.fam === x.i}" title="${plu(x.n, 'falla', 'fallas')} en ${plu(x.p, 'PF', 'PF')}"><span class="pt" style="background:${x.c}"></span><span class="gr">${x.t}</span><b>${pct(x.n, F.t)}</b></button>`).join('')}</div></div>` : '<p class="t2" style="padding:10px 0">Nada por mostrar.</p>'}</section>
   <section class="pn"><div class="cab"><h2>Los que se quedan atrás</h2>${V.length ? '<button class="bs" data-a="hoja" data-v="atraso">Todos</button>' : ''}</div>${V.slice(0, 4).map(x => `<button class="mot" style="min-height:32px" data-a="pf" data-v="${esc(x.p.n)}"><b class="n" style="font-size:17px">PF-${esc(x.p.n)}</b><span class="gr t2">${esc(x.p.l)}</span><b>${plu(x.d, 'día', 'días')}</b></button>`).join('') || '<p class="t2" style="padding:10px 0">Nada por mostrar.</p>'}</section></div></div>`;
 }
 
@@ -198,7 +212,7 @@ function hSenal(){
   const U = [['Bitácora del turno','Se guarda y sube después','bitacora-turno.html'],['Caminata interna','Se guarda y sube después','ciz-dt-conectado.html'],['Reportes','El PDF se arma en el equipo','reporte-diario.html'],['Plano de cada nivel','Última versión bajada','v2/p-produccion.webp']];
   return cabeza(on ? 'Tienes señal' : 'Estás sin señal, puedes seguir trabajando', q.length ? 'Lo que falta por subir está guardado en este equipo' : 'No tienes nada por subir') + (q.length ? `<section class="fch" style="margin:0 0 6px"><b style="font-size:18px">${on ? 'Falta por subir' : 'Se sube al volver la señal'}</b>${q.map(x => `<div class="t2" style="margin-top:4px">${plu(x[0], x[1], x[2])}</div>`).join('')}</section>` : '') + `<h3>Qué puedes usar sin señal</h3>${U.map(u => `<div class="fila"><span class="gr"><b>${u[0]}</b><small>${hayCache[u[2]] ? u[1] : 'Ábrelo una vez con señal para dejarlo guardado'}</small></span><b style="color:var(--${hayCache[u[2]] ? 'k' : 'v'})">${hayCache[u[2]] ? 'Disponible' : 'Falta bajar'}</b></div>`).join('')}<div class="fila"><span class="gr"><b>Control PF y malla</b><small>Necesitan conexión para guardar</small></span><b style="color:var(--v)">Con señal</b></div>`;
 }
-const hCuenta = () => cabeza(esc(nombre || 'Mi cuenta'), esc(SB.ses ? SB.ses.email : '')) + (contrato ? `<p>${esc(contrato.codigo)}${contrato.empresa_nombre ? ', ' + esc(contrato.empresa_nombre) : ''}</p>` : '') + `<p class="t2" style="margin-top:10px">Esta es la versión nueva, en prueba.</p><div class="fil" style="margin-top:16px"><a class="bs" href="app-inicio.html" style="text-decoration:none">Volver a la de siempre</a></div>`;
+const hCuenta = () => cabeza(esc(nombre || 'Mi cuenta'), esc(SB.ses ? SB.ses.email : '')) + (contrato ? `<p>${esc(contrato.codigo)}${contrato.empresa_nombre ? ', ' + esc(contrato.empresa_nombre) : ''}</p>` : '') + `<p class="t2" style="margin-top:10px">Esta es la versión nueva, en prueba.</p><div class="fil" style="margin-top:16px"><a class="bs" href="app-inicio.html?clasica" style="text-decoration:none">Volver a la de siempre</a></div>`;
 const hLista = () => cabeza(EST[S.li][0], plu(de(S.li).length, 'protocolo', 'protocolos')) + de(S.li).map(fPF).join('');
 const HOJAS = { labor:hLabor, cierre:hCierre, atraso:hAtraso, cambios:hCambios, senal:hSenal, cuenta:hCuenta, lista:hLista };
 
@@ -222,19 +236,25 @@ function pintaHoja(){
 /* Cada pantalla queda en el historial, para que "atrás" funcione en el teléfono */
 const foto = () => ({ v:S.v, hoja:S.hoja, lab:S.lab, est:S.est, pfSel:S.pfSel });
 function ve(ch, reemplaza){ const v0 = S.v; Object.assign(S, ch); if(!reemplaza) history.pushState(foto(), ''); pinta(); if(S.v !== v0 && !ancho.matches) scrollTo(0, 0); }
-addEventListener('popstate', e => { if($('marco')){ if(!cierraMarco()) history.pushState(foto(), ''); return; } Object.assign(S, { v:'ini', hoja:'', lab:null }, e.state || {}, { hoja:'', lab:null }); pinta(); });
+addEventListener('popstate', e => { if($('marco')){ history.pushState(Object.assign(foto(), { marco:1 }), ''); cierraMarco(); return; } Object.assign(S, { v:'ini', hoja:'', lab:null }, e.state || {}, { hoja:'', lab:null }); pinta(); });
 
 /* ====================== abrir una herramienta o un reporte ====================== */
 function abre(u, t, alListo){
-  if($('marco')) return; const d = document.createElement('div'); d.id = 'marco'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', t);
-  d.innerHTML = `<div class="mb"><button data-a="cierraMarco">‹ Inicio</button><b class="n">${esc(t)}</b></div><div class="mm" role="status" hidden></div><iframe title="${esc(t)}" src="${esc(u)}"></iframe>`;
+  if($('marco')) return; const piel = PIEL.test(u), d = document.createElement('div'); d.id = 'marco'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', t);
+  d.innerHTML = `<div class="mb"><button data-a="cierraMarco">‹ Inicio</button><b class="n">${esc(t)}</b><span class="mc"></span></div><div class="mm" role="status" hidden></div><iframe title="${esc(t)}" src="${esc(u)}"${piel ? ' style="opacity:0"' : ''}></iframe>`;
   document.body.appendChild(d); document.body.style.overflow = 'hidden'; history.pushState(Object.assign(foto(), { marco:1 }), '');
-  const fr = d.querySelector('iframe'); d._toco = false; d._u = u;
-  fr.addEventListener('load', () => { let w; try { w = fr.contentWindow; const p = w.location.pathname; if(/\/(app-inicio|home|index|inicio-v2)(\.html)?$/.test(p) || p === '/'){ cierraMarco(true); return; } w.document.addEventListener('input', () => { d._toco = true; }); } catch(e){ return; } if(alListo){ const g = alListo; alListo = null; g(fr, d.querySelector('.mm')); } });
+  const fr = d.querySelector('iframe'); let viste = null;
+  /* El reporte es el archivo de siempre: solo se le agrega el diseño nuevo en pantalla. Si no carga, se ve como antes. */
+  const ropa = () => viste = viste || new Promise(si => { const D = fr.contentDocument, l = D.createElement('link'), j = D.createElement('script'), ya = () => { fr.style.opacity = 1; si(); }; l.rel = 'stylesheet'; l.href = 'v2/reporte.css'; j.src = 'v2/reporte.js'; j.dataset.uid = SB.ses.uid; j.dataset.pag = u.split('#')[0]; D.head.appendChild(l); l.onload = l.onerror = () => { j.onload = j.onerror = () => { const c = fr.contentWindow.QCDV2; if(c && d.isConnected) d.querySelector('.mc').textContent = c.codigo || ''; ya(); }; D.body.appendChild(j); }; setTimeout(ya, 5000); });
+  fr.addEventListener('load', async () => { try { const p = fr.contentWindow.location.pathname; if(/\/(app-inicio|home|index|inicio-v2)(\.html)?$/.test(p) || p === '/'){ cierraMarco(true); return; } if(piel && p.endsWith(u.split('#')[0].replace('.html', '')) || piel && p.endsWith(u.split('#')[0])) await ropa(); else fr.style.opacity = 1; } catch(e){ fr.style.opacity = 1; return; } if(alListo){ const g = alListo; alListo = null; g(fr, d.querySelector('.mm')); } });
+  if(piel) setTimeout(() => { fr.style.opacity = 1; }, 12000);
 }
-function cierraMarco(ya){
-  const d = $('marco'); if(!d) return true; if(!ya && d._toco && SIN_BORRADOR.test(d._u) && !confirm('Este reporte todavía no guarda borrador. Si sales ahora, se pierde lo escrito. ¿Salir igual?')) return false;
-  d.remove(); document.body.style.overflow = S.hoja ? 'hidden' : ''; if(history.state && history.state.marco) history.replaceState(foto(), ''); carga2(); return true;
+/* Antes de salir se guarda el borrador; si no se pudo, se pregunta */
+async function guardaMarco(){ const d = $('marco'); let c; try { c = d.querySelector('iframe').contentWindow.QCDV2; } catch(e){} if(!c || !c.guarda) return true; return Promise.race([c.guarda().catch(() => false), espera(2500).then(() => false)]); }
+async function cierraMarco(ya){
+  const d = $('marco'); if(!d || d._sale) return; d._sale = 1;
+  if(!ya && !(await guardaMarco()) && !confirm('No se pudo guardar el borrador en este equipo. Si sales ahora, se pierde lo escrito. ¿Salir igual?')){ d._sale = 0; return; }
+  d.remove(); document.body.style.overflow = S.hoja ? 'hidden' : ''; if(history.state && history.state.marco) history.replaceState(foto(), ''); carga2();
 }
 const espera = ms => new Promise(r => setTimeout(r, ms));
 /* Pone los archivos elegidos en los mismos campos que tiene la herramienta */
@@ -257,7 +277,7 @@ const A = {
   hoja: v => { if(v === 'senal') mirarCache(); ve({ hoja:v }); },
   lista: v => ve({ hoja:'lista', li:v }),
   cierra: () => { ve({ hoja:'', lab:null }, true); history.replaceState(foto(), ''); },
-  niv: v => { S.niv = v; Z.z = 0; pinta(); }, est: v => { S.est = S.est === v ? '' : v; pinta(); }, fil: v => { S.fil = v; pinta(); }, zoom: v => acerca(+v > 0 ? 1.5 : 1 / 1.5),
+  niv: v => { S.niv = v; Z.z = 0; pinta(); }, fam: v => { S.fam = S.fam === +v ? -1 : +v; pinta(); }, est: v => { S.est = S.est === v ? '' : v; pinta(); }, fil: v => { S.fil = v; pinta(); }, zoom: v => acerca(+v > 0 ? 1.5 : 1 / 1.5),
   lab: v => ve({ hoja:'labor', lab:v, pfSel:'' }), pf: abrePF, pfl: v => { S.pfSel = v; pintaHoja(); },
   abre: (v, b) => abre(b.dataset.u, b.dataset.t), cierraMarco: () => cierraMarco(),
   revisa: id => abre('control-pf.html', 'Control PF', async fr => { for(let i = 0; i < 150; i++){ try { const w = fr.contentWindow; if(w.PF && w.PF.listo()){ if(w.PF.abrirPF) w.PF.abrirPF(id); return; } } catch(e){ return; } await espera(200); } }),
@@ -266,7 +286,7 @@ const A = {
   elige: (v, b) => { const [i, j] = v.split('.'), c = CARGA[i][1][j], id = b.dataset.c, x = $('archivoV2'); x.accept = c.a.find(a => a[0] === id)[2]; x.value = ''; x.onchange = () => { const a = x.files[0]; if(!a) return; if(c.a.length === 1) return conArchivos(c, { [id]: a }); (elegidos[v] = elegidos[v] || {})[id] = a; pinta(); }; x.click(); },
   cargados: v => { const [i, j] = v.split('.'); conArchivos(CARGA[i][1][j], elegidos[v]); elegidos = {}; },
   marca: id => { const t = BIT.tareas().find(x => x.id === id), s = BIT.turnoActual(); if(!t) return; const ok = t.estado === 'LISTO' ? BIT.cambiar(id, { estado: t.observacion ? 'OBSERVACION' : 'PENDIENTE', fecha_realizado: t.observacion ? t.fecha_realizado : null, cierre_fecha:null, cierre_turno:null }) : BIT.cambiar(id, { estado:'LISTO', fecha_realizado: BIT.hoy(), cierre_fecha:s.fecha, cierre_turno:s.turno }); if(!ok) return avisa(LLENO); avisa(t.estado === 'LISTO' ? 'La tarea vuelve a pendiente' : 'Tarea lista'); pinta(); sube(); },
-  armar: () => { const L = turno().listas; S.hoja = ''; pinta(); abre('reporte-cambio-turno.html', 'Cambio de turno', fr => { try { const w = fr.contentWindow; L.forEach(t => { const vacia = () => [...w.document.querySelectorAll('#cont-hitos .fila-dyn')].find(q => [...q.querySelectorAll('[data-clave]')].every(z => !z.value)); if(!vacia()) w.agregarFila('hitos'); const x = vacia(); x.querySelector('[data-clave=fecha]').value = t.fecha_realizado || t.cierre_fecha; x.querySelector('[data-clave=descripcion]').value = t.descripcion; }); if(L.length) $('marco')._toco = true; } catch(e){ avisa('No se pudieron pasar las tareas. Escríbelas en el reporte.'); } }); }
+  armar: () => { const L = turno().listas; S.hoja = ''; pinta(); abre('reporte-cambio-turno.html', 'Cambio de turno', fr => { try { fr.contentWindow.QCDV2.traer(L.map(t => ({ fecha: t.fecha_realizado || t.cierre_fecha, descripcion: t.descripcion }))); } catch(e){ avisa('No se pudieron pasar las tareas. Escríbelas en el reporte.'); } }); }
 };
 document.addEventListener('click', e => {
   const l = e.target.closest('#lienzo'); if(l && movio > 6 && !e.target.closest('.zoom')){ e.preventDefault(); return; }
@@ -293,12 +313,12 @@ async function leeColas(){
 async function mirarCache(){ if(!('caches' in window)) return; for(const u of ['bitacora-turno.html','ciz-dt-conectado.html','reporte-diario.html','v2/p-produccion.webp']) hayCache[u] = !!(await caches.match(u).catch(() => 0)); if(S.hoja === 'senal') pintaHoja(); }
 async function leeCuenta(){ try { const [c, a] = await Promise.all([SB.pide('v_mi_contrato?select=*&limit=1'), SB.pide('pf_accesos?select=nombre&user_id=eq.' + SB.ses.uid)]); contrato = c && c[0] || null; if(a && a[0]) nombre = a[0].nombre; almacen.set('qcd_v2_cuenta', JSON.stringify({ uid:SB.ses.uid, contrato, nombre })); } catch(e){ sesionMala(e); } }
 let leyendo = null, leido = 0;
-function carga2(){ return leyendo = leyendo || (async () => { await leeColas(); pinta(); if(navigator.onLine){ await Promise.all([leeCuenta(), leeBit().then(pinta), leePF().then(pinta)]); leido = Date.now(); } pinta(); })().finally(() => { leyendo = null; }); }
+function carga2(){ return leyendo = leyendo || (async () => { await Promise.all([leeColas(), leeBorradores()]); pinta(); if(navigator.onLine){ await Promise.all([leeCuenta(), leeBit().then(pinta), leePF().then(pinta)]); leido = Date.now(); } pinta(); })().finally(() => { leyendo = null; }); }
 
 (async () => {
   SB.cargar(); if(!SB.ses || !SB.ses.refresh){ location.replace('login.html?volver=inicio-v2.html'); return; }
   try { const c = JSON.parse(almacen.get('qcd_v2_cuenta') || 'null'); if(c && c.uid === SB.ses.uid){ contrato = c.contrato; nombre = c.nombre; } } catch(e){}
-  history.replaceState(foto(), ''); const g = await CAJA.get(K()); if(g){ PF = g; nivelInicial(); }
+  const ha = { '#reportes':'rep', '#excel':'arch', '#plano':'pla', '#bitacora':'bit' }[location.hash]; if(ha) S.v = ha; history.replaceState(foto(), ''); const g = await CAJA.get(K()); if(g){ PF = g; nivelInicial(); }
   carga2(); ancho.addEventListener('change', () => { Z.z = 0; pinta(); });
   addEventListener('online', carga2); addEventListener('offline', () => pinta());
   document.addEventListener('visibilitychange', () => { if(!document.hidden && Date.now() - leido > 3e5 && !$('marco')) carga2(); });

@@ -5,9 +5,9 @@
 @font-face{font-family:Barlow;font-weight:700;src:url(barlow-700.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Barlow Semi Condensed";font-weight:700;src:url(barlow-semi-condensed-700.woff2) format("woff2");font-display:swap}
 :root{--fondo:#f2f3f5;--sup:#fff;--tx:#1b1d21;--tx2:#565c66;--linea:#d5d8de;--campo:#fff;--borde:#8d939e;--suave:#e6e8ec;
---o:#c62828;--v:#8f5500;--i:#1f4e8c;--k:#2e7d32;--C:#5b6b8c;--oL:#ff8175;--vL:#ffd166;--iL:#8fbcff;--kL:#6fdc9b;--CL:#8fa6d0;--nar:#f5851f;--az:#0d1526}
+--o:#c62828;--v:#8f5500;--i:#1f4e8c;--k:#2e7d32;--C:#5b6b8c;--oL:#ff8175;--vL:#ffd166;--iL:#8fbcff;--kL:#6fdc9b;--CL:#8fa6d0;--nar:#f5851f;--nar2:#8a4300;--az:#0d1526}
 body.mapa,.osc{--fondo:#0d1526;--sup:#16213a;--tx:#fff;--tx2:#a9b8d2;--linea:#2b3b61;--campo:#0d1526;--borde:#5f78ab;--suave:#24345a;
---o:#ff8175;--v:#ffd166;--i:#8fbcff;--k:#6fdc9b;--C:#8fa6d0}
+--o:#ff8175;--v:#ffd166;--i:#8fbcff;--k:#6fdc9b;--C:#8fa6d0;--nar2:#ffb066}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--fondo);color:var(--tx);font:16px/1.35 Barlow,system-ui,sans-serif}
@@ -150,3 +150,9 @@ body.mapa .hoja.an{width:min(680px,100%)}
 #marco .mm{background:var(--nar);color:#0d1526;padding:9px 16px;font-weight:600}
 #aviso{position:fixed;z-index:60;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:min(92vw,520px);background:#0d1526;color:#fff;border:1px solid #5f78ab;border-radius:16px;padding:12px 18px;font-weight:600}
 .carg{min-height:70vh;display:grid;place-items:center;text-align:center}
+
+/* ---------- tortas ---------- */
+.torta{position:relative;flex:none}.torta svg{display:block}.torta>div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;font-size:13.5px;color:var(--tx2);line-height:1.1}.torta>div b{color:var(--tx);line-height:.95}
+.res{display:flex;align-items:center;gap:18px}.np{display:flex;align-items:baseline;gap:8px}.np>span:last-child{margin-left:auto;font-size:18px;font-weight:700}
+.fall{display:flex;align-items:center;gap:14px;margin-top:4px}.fall .mot{min-height:28px;gap:7px;font-size:14px;border-radius:8px}.fall .mot[aria-pressed=true]{background:#24345a;box-shadow:0 0 0 5px #24345a}
+#marco .mc{font-size:14px;color:#a9b8d2;white-space:nowrap}@media(max-width:699px){#marco .mc{display:none}}
