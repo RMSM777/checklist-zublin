@@ -1,7 +1,7 @@
 // Service Worker - Checklist Züblin GCC-003
 // Cachea las páginas y librerías para que la app abra aunque no haya señal.
 
-const CACHE_NAME = 'qcdigital-v61'; // sube este número cuando publiques cambios importantes
+const CACHE_NAME = 'qcdigital-v62'; // sube este número cuando publiques cambios importantes
 
 // OJO: si un archivo de esta lista no existe con ese nombre exacto (o no
 // hay señal para descargarlo en el momento de instalar), ESE archivo
@@ -38,16 +38,16 @@ const ARCHIVOS_PROPIOS = [
   './bitacora-datos.js',
   './login.html',
   './control-pf.html',
-  './control-pf/nucleo.js?v=f6b2de91',
-  './control-pf/lote.js?v=f6b2de91',
-  './control-pf/planilla.js?v=f6b2de91',
-  './control-pf/pasar.js?v=f6b2de91',
-  './control-pf/app.js?v=f6b2de91',
-  './control-pf/leerplano.js?v=f6b2de91',
-  './control-pf/cargaplano.js?v=f6b2de91',
-  './control-pf/malla.js?v=f6b2de91',
-  './control-pf/tabla.js?v=f6b2de91',
-  './control-pf/puente.js?v=f6b2de91',
+  './control-pf/nucleo.js?v=73e5c492',
+  './control-pf/lote.js?v=73e5c492',
+  './control-pf/planilla.js?v=73e5c492',
+  './control-pf/pasar.js?v=73e5c492',
+  './control-pf/app.js?v=73e5c492',
+  './control-pf/leerplano.js?v=73e5c492',
+  './control-pf/cargaplano.js?v=73e5c492',
+  './control-pf/malla.js?v=73e5c492',
+  './control-pf/tabla.js?v=73e5c492',
+  './control-pf/puente.js?v=73e5c492',
   './marca.js?v=3',
   './drive-integration.js?v=3',
   './piwii-unificado.js',

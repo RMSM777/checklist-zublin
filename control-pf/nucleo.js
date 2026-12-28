@@ -288,10 +288,18 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
     if (vacio(fb)) falta(p + '_fib', e, 'Fibra', 'Falta indicar si lleva fibra.'); else if (!vacio(xf)) fb === xf ? ok(e, 'Fibra', `${fb}, igual que la guía.`) : (mal[p + '_fib'] = 1, obs(e, 'Fibra', `PF ${fb}, guía ${xf}.`));
     const r = mm(pf[p + '_rec']), q = mm(pf[p + '_proy']);
     if (r != null && q > r) ver(e, 'm³ proyectados', `${fmt(q, 0)} m³ proyectados es más que los ${fmt(r, 0)} recepcionados.`);
-    if (p === 's' && fila && !vacio(pf.s_esp)) {
-      const c2 = mm(fila.capa), c1 = c2 == null ? null : mm(fila.esp) - c2, x = mm(pf.s_esp), y = mm(pf.r_esp); // el plano reparte el espesor en dos capas
-      if (c2 != null && x === c2) pf.r_ap === 'SI' && y === c1 ? ok(e, 'Espesor según plano', `${fmt(c1, 0)} mm sobre roca y ${fmt(c2, 0)} mm sobre malla, como pide la sección ${fila.sec}.`) : ver(e, 'Espesor según plano', `${fmt(c2, 0)} mm sobre malla es la segunda capa. Confirma que la primera, de ${fmt(c1, 0)} mm, esté en shotcrete sobre roca.`);
-      else conPlano(e, 's_esp', 'Espesor según plano', mm(pf.s_esp), 'esp', ' mm');
+    // sin sección anotada también se compara, si todas las secciones posibles piden lo mismo
+    const Q = fila ? [fila] : cand.filter(r => mm(r.esp) != null), pe = Q.length && Q.every(r => mm(r.esp) === mm(Q[0].esp)) ? { esp: Q[0].esp, capa: Q.every(r => r.capa === Q[0].capa) ? Q[0].capa : '', q: fila ? `la sección ${fila.sec}` : 'el plano' } : null;
+    if (p === 's' && pe && !vacio(pf.s_esp)) {
+      // El espesor del plano es el total: primera capa (sobre roca) más segunda (sobre malla). Con una sola capa se compara esa (Rodrigo, 28-12-2026)
+      const x = mm(pf.s_esp), y = pf.r_ap === 'NO' ? null : mm(pf.r_esp), dos = y > 0, tot = dos ? x + y : x, c2 = mm(pe.capa), c1 = c2 == null ? null : mm(pe.esp) - c2, T = 'Espesor según plano', q = v => fmt(v, 0), marca = () => { mal.s_esp = 1; if (dos) mal.r_esp = 1; };
+      const suma = `${q(y)} mm sobre roca más ${q(x)} mm sobre malla suman`;
+      if (!dos && c2 != null && x === c2) ver(e, T, `${q(c2)} mm sobre malla es la segunda capa. Confirma que la primera, de ${q(c1)} mm, esté en shotcrete sobre roca.`);
+      else if (!dos && pf.r_ap === 'SI' && x < mm(pe.esp)) ver(e, T, `Hay ${q(x)} mm sobre malla y falta anotar el espesor de la primera capa. Entre las dos tienen que sumar ${pe.esp} mm.`);
+      else if (dos && c2 != null && tot === mm(pe.esp) && x !== c2) ver(e, T, `${suma} ${q(tot)} mm, que es lo que pide ${pe.q}, pero el plano las reparte en ${q(c1)} sobre roca y ${q(c2)} sobre malla.`);
+      else if (dos && x === mm(pe.esp)) ver(e, T, `${suma} ${q(tot)} mm y ${pe.q} pide ${pe.esp} mm en total. Revisa si los ${q(x)} mm sobre malla son el total y no solo la segunda capa.`);
+      else if (!fila) tot === mm(pe.esp) ? ok(e, T, `${dos ? `${suma} ` : 'PF '}${q(tot)} mm, igual que el plano.`) : ver(e, T, `${dos ? `${suma} ` : 'PF '}${q(tot)} mm y el plano pide ${pe.esp} mm en total.`);
+      else conPlano(e, 's_esp', T, tot, 'esp', ' mm', dos ? suma : '', marca);
     }
   };
   shot(3, 'r', 'Shotcrete sobre roca');
@@ -494,7 +502,7 @@ function crear(prev, o, next, tabla) {
   pf.m_ap = o.m2 ? 'SI' : prev.m_ap || ''; pf.m_m2 = o.m2 || ''; if (pf.m_ap === 'SI') { pf.m_tipo ||= 'MFI 3500-100'; if (!o.m2) avisos.push('Faltan los m² de malla.'); }
   pf.r_ap = o.roca ? 'SI' : 'NO'; pf.s_ap = (o.guia || o.m3) && !o.roca ? 'SI' : 'NO';
   const q = o.roca ? 'r' : 's';
-  if (o.guia || o.m3) { pf[q + '_guia'] = o.guia || ''; pf[q + '_rec'] = pf[q + '_proy'] = o.m3 || ''; pf[q + '_esp'] = o.esp || fila?.esp || ''; pf[q + '_fib'] = prev[q + '_fib'] || ''; if (!o.roca) pf.s_sec = prev.s_sec || 'Sección completa'; avisos.push('m³ proyectados quedó igual a los recepcionados. Confirma contra la guía.'); }
+  if (o.guia || o.m3) { pf[q + '_guia'] = o.guia || ''; pf[q + '_rec'] = pf[q + '_proy'] = o.m3 || ''; pf[q + '_esp'] = o.esp || (o.roca && mm(fila?.capa) != null ? fmt(mm(fila.esp) - mm(fila.capa), 0) : fila?.esp) || ''; pf[q + '_fib'] = prev[q + '_fib'] || ''; if (!o.roca) pf.s_sec = prev.s_sec || 'Sección completa'; avisos.push('m³ proyectados quedó igual a los recepcionados. Confirma contra la guía.'); }
   return { pf, avisos };
 }
 
