@@ -375,7 +375,8 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
     if (cua) { // cada fila anotada contra la que corresponde según el avance
       const dice = `${cua.E.length === 1 ? 'Corresponde 1 fila' : `Corresponden ${cua.E.length} filas`}: ${cua.E.map(fFila).join('; ')}.`;
       for (const x of cua.X) { if (x.ok) continue; if (x.f) { if (x.mn || !x.e) mp[x.f.i].n = 1; if (x.mk || !x.e) mp[x.f.i].pk = 1; } obs(4, x.e ? `Fila ${x.f?.t || x.e.n}` : 'Fila de más', x.d); }
-      if (!cua.malas) ok(4, 'Filas de pernos', `${dice} Lo anotado está correcto.`);
+      for (const x of cua.ac) { ok(4, 'Excepción aceptada', dAcep(x)); R.at(-1).ac = 1; }
+      if (!cua.malas && !cua.ac.length) ok(4, 'Filas de pernos', `${dice} Lo anotado está correcto.`);
       if (cua.extra.length) ver(4, `Fila de más en el ${pPF}`, `El ${pPF} termina en ${fmt(cua.pe)} y anota ${cua.extra.length === 1 ? 'la fila' : 'las filas'} ${cua.extra.map(fFila).join(' y ')}, fuera de su avance. ${cua.malas ? 'Míralo antes de corregir este PF.' : cua.X.some(x => x.f && cua.extra.some(z => z.k === x.f.k)) ? `Esa fila es de este PF, que la tiene bien. Lo que sobra está en el ${pPF}.` : 'Este PF siguió desde ahí.'}`);
       if (cua.salto) ver(4, `Fila que falta en el ${pPF}`, `Entre la última fila del ${pPF} y el inicio de este PF cabe otra en ${fPk(cua.salto)} y no está anotada.`);
       if (cua.base.de === 'propia') rut(4, 'Numeración', prev && !esFrente(prev) ? (sigue ? `Faltan las paradas del ${pPF} para comparar.` : `El ${pPF} no toca a este PF, así que no se compara la numeración.`) : `Parte en ${N[0]} sin PF anterior cargado.`);
@@ -640,6 +641,12 @@ function leer(txt) {
 // La que se pasa es la primera del PF siguiente (regla de Rodrigo, 25-12-2026; así están 9 de cada 10 PF completados).
 // Devuelve las que corresponden (E), lo anotado comparado una a una (X) y la próxima (sig). Hasta 10 cm del borde puede ir en cualquiera de los dos PF
 const BORDE = 100, fPk = k => fmt(k1(k), 1), fFila = x => `${x.n} en ${fPk(x.k)}`;
+// Filas que no siguen la regla y la persona a cargo ya aceptó, con su motivo. Son datos: se guardan en config/excepciones y nunca van en el código.
+// Cada una vale solo para ese PF, esa fila y ese PK: si algo cambia, la revisión vuelve a avisar
+let EXCEP = [];
+const ponExcepciones = d => { EXCEP = (Array.isArray(d?.L) ? d.L : []).filter(x => x && x.pf && x.m); };
+const dAcep = x => `La fila ${x.f.t} en ${x.f.pk} queda así. ${x.ac}`;
+const excepcion = (pf, f) => f && EXCEP.find(x => nPF(x.pf) === nPF(pf.pf) && String(x.n) === f.t && k1(mm(x.pk)) === k1(f.k)) || null;
 function cuadra(pf, prev, next, cad) {
   if (!pf || esFrente(pf) || cierre(pf)) return null;
   const s = (sentido(pf) || pf.dir) === 'PK menor' ? -1 : 1, a = mm(pf.pkIni), b = mm(pf.pkFin), v = x => x != null && x === x ? x : null, ini = v(s > 0 ? a : b), fin = v(s > 0 ? b : a);
@@ -677,7 +684,9 @@ function cuadra(pf, prev, next, cad) {
   par.forEach(([, f]) => f && us.add(f));
   if (F.length) for (const [e, f] of par) { const mn = f && f.n !== e.n, mk = f && !ig(e, f); X.push({ e, f, ok: !!f && !mn && !mk, mn, mk, d: !f ? `Falta anotar la fila ${fFila(e)}.` : mn && mk ? `Dice ${f.t || 'sin número'} en ${f.pk || 'vacío'} y debe ser ${fFila(e)}.` : mn ? `El número debe ser ${e.n}, no ${f.t || 'vacío'}. El PK ${fPk(e.k)} está bien.` : mk ? `El PK debe ser ${fPk(e.k)}, no ${f.pk || 'vacío'}.` : 'Correcta' }); }
   for (const f of F) if (!us.has(f)) X.push({ e: null, f, ok: false, d: f.k != null && fin != null && (f.k - fin) * s > 0 ? `La fila ${f.t} en ${f.pk} sobra: el avance termina en ${fmt(fin)}, así que va en el PF siguiente.` : f.k != null && ini != null && (ini - f.k) * s > 0 ? `La fila ${f.t} en ${f.pk} sobra: queda antes de donde parte este avance, ${fmt(ini)}.` : `La fila ${f.t || 'sin número'} en ${f.pk || 'vacío'} sobra: no corresponde a ninguna fila de este avance.` });
-  return { s, ini, fin, av: ini != null && fin != null ? Math.abs(fin - ini) : null, base, E, X, sig, extra, salto, pe, malas: X.filter(x => !x.ok).length, hay: F.length };
+  const ac = X.filter(x => { const z = !x.ok && excepcion(pf, x.f); if (z) { x.ok = true; x.ac = z.m; } return z; });
+  for (const x of ac) if (!x.e && sig && sig.n === x.f.n) sig = { n: x.f.n + (cad?.giro ? -1 : 1), k: x.f.k + (cad?.de ? cad.d : s) * PASO }; // el PF que sigue cuenta desde la fila aceptada
+  return { ac, s, ini, fin, av: ini != null && fin != null ? Math.abs(fin - ini) : null, base, E, X, sig, extra, salto, pe, malas: X.filter(x => !x.ok).length, hay: F.length };
 }
 // Con un solo PK, anotado en PK inicial, que es justo donde parte otro PF de la labor (q): ese PK es el final. Aquí se ubica el PF en su lugar real
 function corrido(pf, lista) {
@@ -760,7 +769,8 @@ function cadena(labor, lista) {
       if (k == null) { x.v = x.n ?? null; x.kv = x.kr = x.k; const y = R[j + 1], w = R[j + 2]; if (!libre && y && Math.abs(Math.abs(y.k - x.k) - PASO) > 100 && (w ? Math.abs(Math.abs(w.k - y.k) - PASO) <= 1 : !dentro(x) && dentro(y))) { x.kv = x.kr = y.k - d * PASO; x.mk = 1; } }
       else {
         const dk = (x.k - k) * d, m = Math.round(dk / PASO), y = R[j + 1], sig = y && (y.k - x.k) * d; x.kv = k + d * PASO; x.v = v + d * sg; x.kr = x.k;
-        if (libre || Math.abs(dk - PASO) <= 50) { if (libre) x.kv = x.k; }
+        if (excepcion(q.p, x)) x.kv = x.k; // aceptada: la cuenta sigue desde donde quedó
+        else if (libre || Math.abs(dk - PASO) <= 50) { if (libre) x.kv = x.k; }
         else if (!j && Math.abs(dk) <= 150) { x.rep = z; x.v = v; x.kv = k; }
         else if (m >= 2 && m <= 4 && Math.abs(dk - m * PASO) <= 100) { x.hueco = m - 1; x.huecos = Array.from({ length: m - 1 }, (_, i) => k + d * PASO * (i + 1)); x.kv = x.k; if (x.n === v + d * sg * m) x.v = x.n; }
         else { x.mk = 1; const corre = dentro(x) && (sig != null ? Math.abs(sig - PASO) <= 50 : Math.abs(dk - PASO) < PASO / 2); if (!corre) x.kr = x.kv; }
