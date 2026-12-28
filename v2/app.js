@@ -7,6 +7,7 @@
    ====================================================================== */
 (function(){
 'use strict';
+const ENTRADA = 'acceso.html';
 const $ = id => document.getElementById(id), app = $('app'), capa = $('capa');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const f = (x, d) => x == null ? '' : x.toFixed(d == null ? 2 : d).replace('.', ',');
@@ -212,7 +213,7 @@ function hSenal(){
   const U = [['Bitácora del turno','Se guarda y sube después','bitacora-turno.html'],['Caminata interna','Se guarda y sube después','ciz-dt-conectado.html'],['Reportes','El PDF se arma en el equipo','reporte-diario.html'],['Plano de cada nivel','Última versión bajada','v2/p-produccion.webp']];
   return cabeza(on ? 'Tienes señal' : 'Estás sin señal, puedes seguir trabajando', q.length ? 'Lo que falta por subir está guardado en este equipo' : 'No tienes nada por subir') + (q.length ? `<section class="fch" style="margin:0 0 6px"><b style="font-size:18px">${on ? 'Falta por subir' : 'Se sube al volver la señal'}</b>${q.map(x => `<div class="t2" style="margin-top:4px">${plu(x[0], x[1], x[2])}</div>`).join('')}</section>` : '') + `<h3>Qué puedes usar sin señal</h3>${U.map(u => `<div class="fila"><span class="gr"><b>${u[0]}</b><small>${hayCache[u[2]] ? u[1] : 'Ábrelo una vez con señal para dejarlo guardado'}</small></span><b style="color:var(--${hayCache[u[2]] ? 'k' : 'v'})">${hayCache[u[2]] ? 'Disponible' : 'Falta bajar'}</b></div>`).join('')}<div class="fila"><span class="gr"><b>Control PF y malla</b><small>Necesitan conexión para guardar</small></span><b style="color:var(--v)">Con señal</b></div>`;
 }
-const hCuenta = () => cabeza(esc(nombre || 'Mi cuenta'), esc(SB.ses ? SB.ses.email : '')) + (contrato ? `<p>${esc(contrato.codigo)}${contrato.empresa_nombre ? ', ' + esc(contrato.empresa_nombre) : ''}</p>` : '') + `<p class="t2" style="margin-top:10px">Esta es la versión nueva, en prueba.</p><div class="fil" style="margin-top:16px"><a class="bs" href="app-inicio.html?clasica" style="text-decoration:none">Volver a la de siempre</a></div>`;
+const hCuenta = () => cabeza(esc(nombre || 'Mi cuenta'), esc(SB.ses ? SB.ses.email : '')) + (contrato ? `<p>${esc(contrato.codigo)}${contrato.empresa_nombre ? ', ' + esc(contrato.empresa_nombre) : ''}</p>` : '') + `<p class="t2" style="margin-top:10px">Esta es la versión nueva, en prueba.</p><div class="fil" style="margin-top:16px"><a class="bs" href="app-inicio.html?clasica" style="text-decoration:none">Volver a la de siempre</a><button class="bs" data-a="salir">Cerrar sesión</button></div>`;
 const hLista = () => cabeza(EST[S.li][0], plu(de(S.li).length, 'protocolo', 'protocolos')) + de(S.li).map(fPF).join('');
 const HOJAS = { labor:hLabor, cierre:hCierre, atraso:hAtraso, cambios:hCambios, senal:hSenal, cuenta:hCuenta, lista:hLista };
 
@@ -286,6 +287,7 @@ const A = {
   elige: (v, b) => { const [i, j] = v.split('.'), c = CARGA[i][1][j], id = b.dataset.c, x = $('archivoV2'); x.accept = c.a.find(a => a[0] === id)[2]; x.value = ''; x.onchange = () => { const a = x.files[0]; if(!a) return; if(c.a.length === 1) return conArchivos(c, { [id]: a }); (elegidos[v] = elegidos[v] || {})[id] = a; pinta(); }; x.click(); },
   cargados: v => { const [i, j] = v.split('.'); conArchivos(CARGA[i][1][j], elegidos[v]); elegidos = {}; },
   marca: id => { const t = BIT.tareas().find(x => x.id === id), s = BIT.turnoActual(); if(!t) return; const ok = t.estado === 'LISTO' ? BIT.cambiar(id, { estado: t.observacion ? 'OBSERVACION' : 'PENDIENTE', fecha_realizado: t.observacion ? t.fecha_realizado : null, cierre_fecha:null, cierre_turno:null }) : BIT.cambiar(id, { estado:'LISTO', fecha_realizado: BIT.hoy(), cierre_fecha:s.fecha, cierre_turno:s.turno }); if(!ok) return avisa(LLENO); avisa(t.estado === 'LISTO' ? 'La tarea vuelve a pendiente' : 'Tarea lista'); pinta(); sube(); },
+  salir: async (v, b) => { if(!b._s && pend()){ b._s = 1; b.textContent = 'Hay ' + plu(pend(), 'cambio', 'cambios') + ' sin subir. ¿Salir igual?'; return; } b.disabled = true; const u = SB.ses.uid; try { await Promise.race([fetch(SB_URL + '/auth/v1/logout?scope=local', { method:'POST', headers:{ apikey:SB_KEY, Authorization:'Bearer ' + SB.ses.access } }), espera(3000)]); } catch(e){} await CAJA.del('pf|' + u); await CAJA.del('res|' + u); almacen.del('qcd_v2_cuenta'); SB.limpiar(); location.replace(ENTRADA); },
   armar: () => { const L = turno().listas; S.hoja = ''; pinta(); abre('reporte-cambio-turno.html', 'Cambio de turno', fr => { try { fr.contentWindow.QCDV2.traer(L.map(t => ({ fecha: t.fecha_realizado || t.cierre_fecha, descripcion: t.descripcion }))); } catch(e){ avisa('No se pudieron pasar las tareas. Escríbelas en el reporte.'); } }); }
 };
 document.addEventListener('click', e => {

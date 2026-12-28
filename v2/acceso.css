@@ -1,0 +1,37 @@
+/* Puerta de entrada de QC Digital */
+@font-face{font-family:Barlow;font-weight:400;src:url(barlow-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Barlow;font-weight:600;src:url(barlow-600.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Barlow;font-weight:700;src:url(barlow-700.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Barlow Semi Condensed";font-weight:700;src:url(barlow-semi-condensed-700.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#0d1526;color:#fff;font:17px/1.45 Barlow,system-ui,sans-serif}
+main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+h1,h2,.nom b{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:-.01em;margin:0;text-wrap:balance}
+.marca{position:relative;overflow:hidden;padding:calc(22px + env(safe-area-inset-top)) 22px 26px;background:radial-gradient(110% 100% at 30% 20%,#1f3057 0%,#0d1526 78%)}
+.plano{position:absolute;inset:0;background:url(p-produccion.webp) 62% 50%/auto 150% no-repeat;opacity:.55}
+.nom{position:relative;display:flex;align-items:center;gap:12px}.nom b{font-size:30px}
+.txt{position:relative}h1{font-size:30px;line-height:1.08;margin-top:22px}
+ul{display:none}
+.panel{flex:1;background:#f2f3f5;color:#1b1d21;border-radius:28px 28px 0 0;padding:30px 22px calc(30px + env(safe-area-inset-bottom));margin-top:-6px;position:relative}
+.caja{max-width:400px;margin:0 auto}
+h2{font-size:30px;line-height:1.1;margin-bottom:20px}
+label{display:block;font-weight:600;margin:0 0 6px}
+input{width:100%;min-height:54px;padding:0 16px;border:1px solid #8d939e;border-radius:16px;background:#fff;color:#1b1d21;font:17px Barlow,system-ui,sans-serif;margin-bottom:16px}
+.clave{position:relative}.clave input{padding-right:84px}.clave button{position:absolute;right:5px;top:5px;height:44px;min-width:70px;border:0;border-radius:12px;background:#e6e8ec;color:#1b1d21;font:600 15px Barlow,sans-serif;cursor:pointer}
+button[type=submit]{width:100%;min-height:58px;border:0;border-radius:18px;background:#f5851f;color:#0d1526;font:700 18px Barlow,sans-serif;cursor:pointer;margin-top:4px}
+button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:3px solid #f5851f;outline-offset:2px}button[type=submit]:focus-visible{outline-color:#1f4e8c}
+.link{display:block;margin:10px auto 0;min-height:48px;padding:0 14px;border:0;background:none;color:#1b1d21;font:600 17px Barlow,sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.olvide{background:#fff;border-radius:20px;padding:16px 18px;margin-top:6px}.olvide p{margin:0 0 12px}
+.sec{width:100%;min-height:50px;border:0;border-radius:16px;background:#0d1526;color:#fff;font:700 16px Barlow,sans-serif;cursor:pointer}
+.msg{display:none;margin-top:14px;padding:12px 16px;border-radius:14px;font-weight:600}.msg.err{display:block;background:#fdeaea;color:#8e1c1c}.msg.ok{display:block;background:#e6f3e7;color:#1f5a23}
+.nota{margin:18px 0 0;text-align:center;color:#565c66;font-size:15px}.oculto{display:none!important}
+@media(min-width:820px){
+main{flex-direction:row}
+.marca{flex:1.35;display:flex;flex-direction:column;justify-content:space-between;padding:44px 52px 52px}
+.plano{background-size:auto 88%;background-position:22% 42%;opacity:.8}
+.nom b{font-size:36px}h1{font-size:clamp(38px,4vw,58px);max-width:15ch;margin:0}
+.txt{background:linear-gradient(transparent,rgba(13,21,38,.9) 34%);margin:0 -52px -52px;padding:90px 52px 52px}
+ul{display:block;list-style:none;margin:20px 0 0;padding:0;color:#c9d4e8;font-size:18px}li{padding:3px 0 3px 26px;position:relative}li::before{content:"";position:absolute;left:0;top:13px;width:12px;height:6px;border:solid #f5851f;border-width:0 0 3px 3px;transform:rotate(-45deg)}
+.panel{flex:1;border-radius:0;margin:0;display:grid;place-items:center;padding:40px}.caja{width:100%}h2{font-size:36px}}
