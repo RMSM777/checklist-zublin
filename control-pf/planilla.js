@@ -190,11 +190,13 @@ function planear(L, pf, ocupadas = {}) {
   if (!h) return no(`La planilla no tiene una hoja para ${pf.labor || 'esta labor'}. Si la labor es nueva, duplica la hoja PLANTILLA en Excel, ponle el nombre de la labor y vuelve a cargar el archivo.`);
   if (pf.parcial) return no('Es una referencia incompleta, no un PF leído de Dalux.');
   const k = h.k, T = pf.tipo === 'Término de labor'; let ul = pz.arriba ? h.B[0] : h.B.at(-1), P = numeros(pf).map(z => ({ ...pf.paradas[z.i], pk: z.pk })), sinB = P.length > 0 && P.every(p => vacio(p.b)), LT = P.map(p => sinB ? { b: {} } : letras(pf, p, k)), ded = null; const m = LT.find(x => x.mal); if (m) return no(`No se puede llenar: ${m.mal}.`);
-  for (const [c, l] of [['pkIni', 'PK inicial'], ['pkFin', 'PK final'], ['m_m2', 'm² de malla'], ['r_rec', 'm³'], ['s_rec', 'm³']]) if (Number.isNaN(mm(pf[c]))) return no(`${l} está mal escrito: "${pf[c]}".`);
+  for (const [c, l] of [['pkIni', 'PK inicial'], ['pkFin', 'PK final'], ['m_m2', 'm² de malla'], ['r_rec', 'm³'], ['s_rec', 'm³'], ['r_proy', 'm³ proyectados'], ['s_proy', 'm³ proyectados']]) if (Number.isNaN(mm(pf[c]))) return no(`${l} está mal escrito: "${pf[c]}".`);
   if (P.some(p => !(mm(p.pk) >= 0) || mm(p.pk) == null)) return no('Hay una parada sin PK o con el PK mal escrito.');
   const f = vacio(pf.fecha) ? null : fecha(pf.fecha); if (!vacio(pf.fecha) && !f) return no(`La fecha está mal escrita: "${pf.fecha}".`);
   const N = v => { const x = mm(v); return x == null ? null : x / 1000; }, guia = v => vacio(v) ? null : /^\d+$/.test(String(v).trim()) ? +v : String(v).trim();
-  const shot = (p, na) => pf[p + '_ap'] === 'SI' ? [guia(pf[p + '_guia']), N(pf[p + '_rec']), N(pf[p + '_esp'])] : pf[p + '_ap'] === 'NO' && na ? ['N/A', 'N/A', 'N/A'] : [null, null, null];
+  // m³: manda lo proyectado (lo que se usó en la labor); lo recepcionado es el total de la guía, que puede repartirse entre labores
+  const soloRec = p => pf[p + '_ap'] === 'SI' && N(pf[p + '_proy']) == null && N(pf[p + '_rec']) != null;
+  const shot = (p, na) => pf[p + '_ap'] === 'SI' ? [guia(pf[p + '_guia']), N(pf[p + '_proy']) ?? N(pf[p + '_rec']), N(pf[p + '_esp'])] : pf[p + '_ap'] === 'NO' && na ? ['N/A', 'N/A', 'N/A'] : [null, null, null];
   const [gs, ms, es] = shot('r', true), [g2, m2, e2] = shot('s', false), malla = pf.m_ap === 'NO' ? 'N/A' : N(pf.m_m2);
   const b = pz.b, dH = pz.d || dirDe(h), dB = b && num(b.pki) != null && num(b.pkf) != null && num(b.pki) !== num(b.pkf) ? Math.sign(num(b.pkf) - num(b.pki)) : dH;
   const dP = mm(pf.pkIni) != null && mm(pf.pkFin) != null ? Math.sign(mm(pf.pkFin) - mm(pf.pkIni)) : P.length > 1 ? Math.sign(mm(P.at(-1).pk) - mm(P[0].pk)) : 0, va = (x, y) => num(x) != null && num(x) === mm(y), vuelta = b && (va(b.pki, pf.pkIni) || va(b.pkf, pf.pkFin)) ? false : b && (va(b.pki, pf.pkFin) || va(b.pkf, pf.pkIni)) ? true : dP && dP !== dB; // la hoja lo anota en el otro sentido
@@ -204,7 +206,7 @@ function planear(L, pf, ocupadas = {}) {
   const nPar = p => /^\d+$/.test(String(p.n ?? '').trim()) ? +p.n : norm(p.n) || (T ? 'FRENTE' : null);
   for (const o of L.H) for (const b of o.B) if (b.ns.includes(n) && esPF(b.fol) && o !== h) A.push(`El PF ${n} ya aparece en la hoja ${o.nombre}, fila ${b.r1}.`);
   if (b) { // ya está: solo completa lo vacío
-    const cmp = (q, a, y, ref) => { if (y == null) return; if (a == null) return 1; const ig = /Guía/.test(q) ? na0(a) === na0(y) && mismaGuia(a, y) : q === 'Fecha' ? fch(a) === y : na0(a) || na0(y) ? na0(a) && na0(y) : num(a) === num(y); if (!ig) X.push(`${q} (${ref}): la planilla dice ${q === 'Fecha' && typeof a === 'number' ? fserie(a) : typeof a === 'number' ? fmt(num(a), 0) : a} y el PF dice ${q === 'Fecha' ? fserie(y) : typeof y === 'number' ? fmt(num(y), 0) : y}.`); };
+    const cmp = (q, a, y, ref) => { if (y == null) return; const rec = q === 'm³ sello' ? soloRec('r') : q === 'm³ 2da capa' && soloRec('s'); if (a == null) { if (rec) A.push(`${q}: Dalux no trae los m³ proyectados. Se anotan los ${fmt(num(y), 0)} recepcionados; confirma cuántos se usaron.`); return 1; } if (rec && typeof a === 'number' && num(a) <= num(y)) return; const ig = /Guía/.test(q) ? na0(a) === na0(y) && mismaGuia(a, y) : q === 'Fecha' ? fch(a) === y : na0(a) || na0(y) ? na0(a) && na0(y) : num(a) === num(y); if (!ig) X.push(`${q} (${ref}): la planilla dice ${q === 'Fecha' && typeof a === 'number' ? fserie(a) : typeof a === 'number' ? fmt(num(a), 0) : a} y el PF dice ${q === 'Fecha' ? fserie(y) : typeof y === 'number' ? fmt(num(y), 0) : y}${rec ? ' recepcionados' : ''}.`); };
     for (const [c, q, v] of una) if (cmp(q, b[c], v, colL(k[c]) + b.r1)) pon(k[c], b.r1, v, q, c === 'fecha' ? { fecha: 1 } : {});
     if (k.av && !h.fx(colL(k.av) + b.r1) && (b.pki ?? una[0]?.[2]) != null && (b.pkf ?? una[1]?.[2]) != null) pon(k.av, b.r1, null, 'Avance', { f: `${colL(k.pkf)}${b.r1}-${colL(k.pki)}${b.r1}` });
     if (!vacio(pf.sec) && b.sec != null && nSec(b.sec) !== nSec(pf.sec)) X.push(`Sección (${colL(k.sec)}${b.r1}): la planilla dice ${b.sec} y el PF dice ${pf.sec}.`); else if (b.sec == null && !vacio(pf.sec)) pon(k.sec, b.r1, pf.sec, 'Sección');
@@ -257,6 +259,7 @@ function planear(L, pf, ocupadas = {}) {
   const s0 = ul?.sec; if (s0 && pf.sec && nSec(s0) !== nSec(pf.sec) && !T) A.push(`La hoja usa sección ${s0} y el PF declara ${pf.sec}.`);
   if (pa && pb && planoBase(pa) !== pb) A.push(`El plano cambia: la hoja usaba ${String(pa).trim()}.`);
   const falta = una.filter(x => x[2] == null).map(x => x[1]); if (falta.length) A.push(`Quedan vacíos: ${falta.join(', ')}.`);
+  for (const [p, q] of [['r', 'sello'], ['s', '2da capa']]) if (soloRec(p)) A.push(`m³ ${q}: Dalux no trae los m³ proyectados. Se anotan los ${fmt(mm(pf[p + '_rec']), 0)} recepcionados; confirma cuántos se usaron.`);
   if (listas) { const W = C.filter(x => !h.fx(x.ref) && h.v(x.ref) == null); C.length = 0; C.push(...W); unir.length = 0; }
   return { tipo: 'nuevo', listas, arriba: pz.arriba && !listas, C, unir, avisos: A, choques: X, h, r1, r2: fin, n, pf, ult: { n: np.at(-1), pk: mm(P.at(-1).pk) / 1000, b: LT.at(-1).b }, pkf: N(pf.pkFin) };
 }
