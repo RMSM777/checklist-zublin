@@ -42,7 +42,7 @@ const CARGA = [
     { t:'Cambio de turno general', d:'Opcional: cuenta los DT por ti', u:'cambio-turno-general.html', a:[['fileDt',DT_X,'.xls,.html,.htm']] } ]]
 ];
 /* Reportes que se abren con el diseño nuevo (v2/reporte.css y v2/reporte.js) y dónde guarda su borrador cada uno */
-const PIEL = /^(checklist-camioneta|reporte-|cambio-turno-general|listado-firmas|informe-procesos|caminata-avance|ic-mi-plano)/;
+const PIEL = /^(checklist-camioneta|reporte-|cambio-turno-general|listado-firmas|informe-procesos|caminata-avance|ic-mi-plano|control-pf)/;
 const KB = { 'cambio-turno-general.html':'zublin_cambioTurno_borrador', 'checklist-camioneta.html':'qcd_borrador_checklist_camioneta', 'reporte-diario.html':'qcd_borrador_reporte_diario', 'reporte-dt-index.html':'qcd_borrador_reporte_dt', 'reporte-liberacion-frente.html':'zublin_liberacionFrente_borrador' };
 let conBorrador = new Set();
 async function leeBorradores(){ const n = new Set(); Object.keys(KB).forEach(u => { if(almacen.get(KB[u])) n.add(u); }); (await CAJA.claves()).forEach(k => { const m = /^borr\|([^|]+)\|(.+)$/.exec(k); if(m && m[2] === SB.ses.uid) n.add(m[1]); }); conBorrador = n; }
@@ -245,7 +245,7 @@ function abre(u, t, alListo){
   document.body.appendChild(d); document.body.style.overflow = 'hidden'; history.pushState(Object.assign(foto(), { marco:1 }), '');
   const fr = d.querySelector('iframe'); let viste = null;
   /* El reporte es el archivo de siempre: solo se le agrega el diseño nuevo en pantalla. Si no carga, se ve como antes. */
-  const ropa = () => viste = viste || new Promise(si => { const D = fr.contentDocument, l = D.createElement('link'), j = D.createElement('script'), ya = () => { fr.style.opacity = 1; si(); }; l.rel = 'stylesheet'; l.href = 'v2/reporte.css'; j.src = 'v2/reporte.js'; j.dataset.uid = SB.ses.uid; j.dataset.pag = u.split('#')[0]; D.head.appendChild(l); l.onload = l.onerror = () => { j.onload = j.onerror = () => { const c = fr.contentWindow.QCDV2; if(c && d.isConnected) d.querySelector('.mc').textContent = c.codigo || ''; ya(); }; D.body.appendChild(j); }; setTimeout(ya, 5000); });
+  const ropa = () => viste = viste || new Promise(si => { const D = fr.contentDocument, l = D.createElement('link'), j = D.createElement('script'), ya = () => { fr.style.opacity = 1; si(); }; l.rel = 'stylesheet'; l.href = 'v2/' + (/^control-pf/.test(u) ? 'controlpf' : 'reporte') + '.css'; j.src = l.href.replace(/css$/, 'js'); j.dataset.uid = SB.ses.uid; j.dataset.pag = u.split('#')[0]; D.head.appendChild(l); l.onload = l.onerror = () => { j.onload = j.onerror = () => { const c = fr.contentWindow.QCDV2; if(c && d.isConnected) d.querySelector('.mc').textContent = c.codigo || ''; ya(); }; D.body.appendChild(j); }; setTimeout(ya, 5000); });
   fr.addEventListener('load', async () => { try { const p = fr.contentWindow.location.pathname; if(/\/(app-inicio|home|index|inicio-v2)(\.html)?$/.test(p) || p === '/'){ cierraMarco(true); return; } if(piel && p.endsWith(u.split('#')[0].replace('.html', '')) || piel && p.endsWith(u.split('#')[0])) await ropa(); else fr.style.opacity = 1; } catch(e){ fr.style.opacity = 1; return; } if(alListo){ const g = alListo; alListo = null; g(fr, d.querySelector('.mm')); } });
   if(piel) setTimeout(() => { fr.style.opacity = 1; }, 12000);
 }

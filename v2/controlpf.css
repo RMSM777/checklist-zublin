@@ -1,0 +1,88 @@
+/* Diseño nuevo de Control PF y Malla, solo en pantalla (28-12-2026). Lo agrega v2/app.js al abrirlos
+   desde el Inicio nuevo. No cambia control-pf.html ni la carpeta control-pf: reglas y cálculos son los mismos. */
+@font-face{font-family:Barlow;font-weight:400;src:url(barlow-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Barlow;font-weight:500;src:url(barlow-500.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Barlow;font-weight:600;src:url(barlow-600.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Barlow;font-weight:700;src:url(barlow-700.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Barlow Semi Condensed";font-weight:700;src:url(barlow-semi-condensed-700.woff2) format("woff2");font-display:swap}
+html.v2{color-scheme:light!important;--bg:#fff;--ink:#1b1d21;--dim:#565c66;--line:#d5d8de;--soft:#fff;--deep:#0d1526;--btn:#f5851f;--cu:#c62828;--cubg:#fdeaea;--ver:#8f5500;--verbg:#fff3e3;--ok:#2e7d32;--inf:#1f4e8c;--fondo:#f2f3f5;--int:#f6f7f9;--sua:#e6e8ec;--mAc:#f5851f;scroll-padding-top:14px}
+html.v2 body{background:var(--fondo)}
+html.v2 #suite:not(:has(.mal)){display:none}html.v2 #suite :is(a,span:not(#cta),#tema){display:none}
+html.v2 .in{max-width:none;padding-inline:18px}
+html.v2 header{border-radius:0 0 28px 28px;padding-bottom:4px}
+html.v2 nav{flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;margin-inline:-18px;padding:4px 18px 10px}html.v2 nav::-webkit-scrollbar{display:none}
+html.v2 nav b{display:none}
+html.v2 nav a{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:#24345a;color:#fff;opacity:1;font-weight:600}
+html.v2 nav a[aria-current]{background:#f5851f;color:#0d1526}
+html.v2 #hero{padding-block:8px 18px}html.v2 #hero h1{font-size:33px;line-height:1.05}html.v2 #hero p,html.v2 #vAy{color:#b4c1d8;opacity:1}
+html.v2 main.in{padding:16px 14px 90px}
+html.v2 main>section{padding-block:0}
+/* tarjetas */
+html.v2 :is(.caja,.pf,#res,.s1,.parada,#gl>.scroll,#gl>table){background:var(--soft);border:0;border-radius:22px;padding:18px}
+html.v2 .caja :is(.caja,.parada,.s1){background:var(--int)}
+html.v2 :is(#hoja>.g,#labR>.scroll,#plaR>*,#mp0,#mp1,#mp2,#mp3,.gui){background:var(--soft);border:0;border-radius:22px;padding:18px;margin-top:12px}
+html.v2 #hoja>.g:first-child,html.v2 .gui{margin-top:0}
+html.v2 .pila{gap:12px}html.v2 #rev{gap:14px}
+html.v2 .pf{margin-bottom:0;grid-template-columns:200px minmax(0,1fr) auto}
+html.v2 .it{border-radius:16px;padding:12px 16px;background:var(--int)}html.v2 .it.obs{background:var(--cubg)}html.v2 .it.ver{background:var(--verbg)}
+html.v2 .ir a{border:0;border-radius:18px;background:var(--soft);padding:16px 18px;text-decoration:none}
+html.v2 h2{font-size:26px}
+html.v2 details{margin-top:0}html.v2 main>section>.pila>details{background:var(--soft);border-radius:22px;padding:6px 18px}html.v2 main>section>.pila>details .caja{padding:4px 0 14px;background:none}
+/* los cuatro grupos, como en el Inicio */
+html.v2 .cu{gap:8px}html.v2 .cu button{position:relative;border:0;border-radius:18px;background:var(--soft);padding:12px 16px}
+html.v2 .cu b{font-size:46px}html.v2 .cu .i b{color:var(--inf)}html.v2 .cu .k b{color:var(--ok)}
+html.v2 .cu button[data-pct]::after{content:attr(data-pct);position:absolute;top:22px;right:16px;font-size:18px;font-weight:700}
+html.v2 .cu button[aria-pressed=true]{background:#0d1526;color:#fff}html.v2 .cu button[aria-pressed=true] :is(b,span){color:#fff}
+/* campos y botones */
+html.v2 :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea){min-height:48px;border-radius:14px;border-color:#8d939e;padding-inline:14px}
+html.v2 :is(.r,.par,#plT) :is(input,select){min-height:44px;border-radius:10px;padding-inline:8px}
+html.v2 label{font-weight:600}
+html.v2 :is(button,.bt){min-height:46px;border:0;border-radius:15px;background:var(--sua);color:var(--ink)}
+html.v2 .caja button:not(.p){background:var(--sua)}
+html.v2 :is(button.p,.sube){background:var(--btn);color:#0d1526}
+html.v2 .sube{border-radius:18px;min-height:56px;font-size:18px;font-weight:700}
+html.v2 button.bien{min-height:38px;border-radius:19px;padding:4px 14px;font-weight:600}
+html.v2 .fila>button:only-child{flex:0 1 auto}
+html.v2 :is(.g,th){border-color:#f5851f}html.v2 th{border-bottom-width:2px}
+html.v2 #aviso{border-radius:16px;background:#0d1526;color:#fff;border:1px solid #5f78ab;font-weight:600}
+html.v2 .chips span{border-radius:14px}
+html.v2 .mal{border-radius:10px}
+/* malla */
+html.v2 #maC{background:#0d1526;border-radius:22px;padding:22px}
+html.v2 #maC :is(input,select){background:#16213a;color:#fff;border-color:#5f78ab;color-scheme:dark}
+html.v2 #ma2{color:#fff}html.v2 #maU{color:#b4c1d8}
+html.v2 #s-malla>.pila>.mfil:not(.caja){background:var(--soft);border-radius:22px;padding:18px}
+html.v2 .mtab{gap:6px;border:0;margin:4px 0 0;scrollbar-width:none}
+html.v2 .mtab button{min-height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--soft);color:var(--ink);font-size:16px}
+html.v2 .mtab [aria-selected=true]{background:#0d1526;color:#fff}
+html.v2 #s-malla :is(#mp0,#mp1,#mp2,#mp3){margin-top:0}
+html.v2 #s-malla .num0 .iz button{background:none;color:var(--ink);border-radius:0}
+html.v2 .mbar{border-radius:12px;overflow:hidden}html.v2 #maT .mav{border-radius:16px}
+@media(max-width:600px){html.v2 .pf{grid-template-columns:minmax(0,1fr) auto}html.v2 .cu button[data-pct]::after{font-size:16px;top:18px}html.v2 #maC{padding:18px}}
+
+/* tablet y computador: mismo azul del Inicio, con las partes a la izquierda */
+@media(min-width:700px) and (min-height:500px){
+html.v2{color-scheme:dark!important;--bg:#0d1526;--ink:#fff;--dim:#a9b8d2;--line:#2b3b61;--soft:rgba(22,33,58,.92);--cu:#ff8175;--cubg:#3a2030;--ver:#ffd166;--verbg:#352d1d;--ok:#6fdc9b;--inf:#8fbcff;--int:#0d1526;--sua:#24345a}
+html.v2 body{background:radial-gradient(90% 90% at 45% 40%,#1f3057 0%,#0d1526 78%) fixed #0d1526}
+html.v2 header{background:none;border-radius:0;padding:0}
+html.v2 :is(header>.in,main.in){margin-left:300px;padding-inline:24px;max-width:1180px}
+html.v2 nav{position:fixed;z-index:6;left:16px;top:20px;width:268px;max-height:calc(100vh - 40px);margin:0;padding:10px;flex-direction:column;align-items:stretch;gap:2px;overflow:auto;background:rgba(22,33,58,.92);border-radius:22px;box-shadow:0 0 0 1px rgba(143,172,220,.16)}
+html.v2 nav a{min-height:48px;padding:0 16px;border-radius:14px;background:none;font-size:16.5px}
+html.v2 nav a:hover{background:#24345a}html.v2 nav a[aria-current]{background:#f5851f}
+html.v2 #hero{padding-block:22px 14px}html.v2 #hero h1{font-size:40px}
+html.v2 main.in{padding-block:4px 60px}
+html.v2 :is(.caja,.pf,#res,.ir a,.cu button,#hoja>.g,#labR>.scroll,.gui,main>section>.pila>details,.mtab button,#mp0,#mp1,#mp2,#mp3,#s-malla>.pila>.mfil){box-shadow:0 0 0 1px rgba(143,172,220,.16)}
+html.v2 main>section>.pila>details .caja{box-shadow:none}
+html.v2 :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea){border-color:#5f78ab}
+html.v2 .cu button{background:#0d1526}html.v2 .cu button[aria-pressed=true]{background:#fff;color:#0d1526}html.v2 .cu button[aria-pressed=true] :is(b,span){color:#0d1526}
+html.v2 .ir a:hover,html.v2 .cu button:hover{box-shadow:0 0 0 2px #5f78ab}
+html.v2 .mtab [aria-selected=true]{background:#f5851f;color:#0d1526}
+html.v2 .it.visto{background:none}
+html.v2 .mbar .P{color:#0d1526}}
+@media(min-width:700px) and (max-width:1100px) and (min-height:500px){
+html.v2 :is(header>.in,main.in){margin-left:196px;padding-inline:16px}html.v2 nav{width:172px;left:12px}
+html.v2 #rev{grid-template-columns:minmax(0,1fr)}html.v2 #res{position:static;max-height:none;order:-1}html.v2 #maC{grid-template-columns:minmax(0,1fr)}html.v2 .cu{grid-template-columns:repeat(2,minmax(0,1fr))}html.v2 .pf{grid-template-columns:150px minmax(0,1fr) auto}}
+/* enlaces dentro de un texto y ajustes de margen */
+html.v2 button.lk{background:none!important;min-height:0;padding:0;border-radius:0;text-underline-offset:3px}
+html.v2 .pf+.pf{margin-top:10px}
+html.v2 #gl{background:var(--soft);border-radius:22px;padding:8px 16px}html.v2 #gl>*{background:none!important;padding:0!important}html.v2 #gl:empty{display:none}
