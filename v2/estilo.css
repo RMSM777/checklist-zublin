@@ -117,6 +117,17 @@ body.mapa{background:radial-gradient(90% 90% at 45% 40%,#1f3057 0%,#0d1526 78%) 
 @media(max-width:1180px){.gA{grid-template:auto 540px auto auto/84px minmax(0,1fr);height:auto;min-height:100vh}.rail{grid-row:2/3}.der{grid-area:3/1/4/3;max-height:none}.der .sc{max-height:420px}.pie{grid-area:4/1/5/3}.ests{grid-template-columns:repeat(4,minmax(0,1fr))}.busca{margin-left:6px}}
 @media(max-width:900px){.pie{grid-template-columns:minmax(0,1fr)}.yo{display:none}.ava{margin-left:auto}.ests{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+/* tablet apaisada y notebook: menos ancho, tarjetas de abajo más compactas */
+.pie .mot>span.gr{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:1181px) and (max-width:1439px){
+.gA{grid-template-columns:84px minmax(0,1fr) 344px;gap:12px;padding:14px;min-height:690px}
+.der{padding:16px 16px 6px}.der .res{gap:14px}.der .ests{margin:12px 0}.der .ests button{padding:8px 14px}.der .ests .n{font-size:38px}.np>span:last-child{font-size:16px}
+.pie{gap:12px}.pie section{padding:12px 14px 10px}.pie h2{font-size:16px;line-height:1.15}.pie .cab{gap:6px}
+.pie .bs{padding:0 9px;font-size:14px}
+.pie .bn{flex:none;width:36px;padding:0;font-size:0;text-align:center}.pie .bn::before{content:"+";font-size:23px;line-height:1}
+.fall{gap:10px}.fall .torta{zoom:.76}.fall .mot{gap:6px;font-size:13.5px}
+}
+
 /* ---------- cargar archivos ---------- */
 .carga{background:var(--sup);border-radius:22px;padding:16px;margin-bottom:10px}.osc .carga,body.mapa .carga{background:#0d1526}
 .carga b{font-size:17px}.arch{display:flex;gap:10px;align-items:center;margin-top:12px}
