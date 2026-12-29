@@ -1,7 +1,7 @@
 // Service Worker - Checklist Züblin GCC-003
 // Cachea las páginas y librerías para que la app abra aunque no haya señal.
 
-const CACHE_NAME = 'qcdigital-v65'; // sube este número cuando publiques cambios importantes
+const CACHE_NAME = 'qcdigital-v66'; // sube este número cuando publiques cambios importantes
 
 // OJO: si un archivo de esta lista no existe con ese nombre exacto (o no
 // hay señal para descargarlo en el momento de instalar), ESE archivo
@@ -176,17 +176,49 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
-// Activa: limpia caches antiguos
+// Activa: antes de borrar lo guardado por la version anterior, rescata las
+// paginas que esta version no alcanzo a bajar (29-12-2026: con mala senal la
+// descarga fallaba, se borraba lo viejo igual y la app quedaba sin nada).
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((nombres) =>
-      Promise.all(
-        nombres.filter((n) => n !== CACHE_NAME).map((n) => caches.delete(n))
-      )
-    )
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    const nueva = await caches.open(CACHE_NAME);
+    for (const n of await caches.keys()) {
+      if (n === CACHE_NAME) continue;
+      try {
+        const vieja = await caches.open(n);
+        for (const pedido of await vieja.keys()) {
+          if (await nueva.match(pedido)) continue;
+          const r = await vieja.match(pedido);
+          if (r && r.ok) await nueva.put(pedido, r);
+        }
+        await caches.delete(n);
+      } catch (e) { /* si algo falla, lo viejo se queda: sirve igual */ }
+    }
+    await self.clients.claim();
+  })());
 });
+
+// Busca una pagina guardada aunque la direccion venga con ?datos o sin .html
+async function guardada(pedido) {
+  const r = await caches.match(pedido);
+  if (r && r.type !== 'opaqueredirect') return r;
+  const u = new URL(pedido.url);
+  if (u.origin !== self.location.origin) return null;
+  const base = u.origin + u.pathname, L = [base];
+  if (/\.html$/.test(base)) L.push(base.slice(0, -5));
+  else if (!/\.[a-z0-9]+$/i.test(u.pathname)) L.push(base.replace(/\/$/, '/index') + '.html');
+  for (const d of L) {
+    const x = await caches.match(d, { ignoreSearch: true });
+    if (x && x.type !== 'opaqueredirect') return x;
+  }
+  return null;
+}
+
+const SIN_SENAL = `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QC Digital, sin conexion</title>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0d1526;color:#fff;font:17px/1.5 system-ui,sans-serif"><main style="max-width:420px;padding:24px">
+<h1 style="font-size:26px;line-height:1.2;margin:0 0 10px">No hay conexi&oacute;n con QC Digital</h1><p style="color:#b4c1d8;margin:0 0 18px">Esta p&aacute;gina todav&iacute;a no est&aacute; guardada en este equipo. Lo intentamos de nuevo cada 10 segundos.</p>
+<p><button onclick="location.reload()" style="min-height:48px;padding:0 22px;border:0;border-radius:24px;background:#f5851f;color:#0d1526;font:600 17px system-ui;cursor:pointer">Intentar ahora</button></p>
+<p><a href="./inicio-v2.html" style="color:#fff">Ir al Inicio</a></p></main><script>setTimeout(function(){location.reload()},10000)</script></body></html>`;
 
 // Fetch: intenta red primero (para tener datos frescos); si falla, usa caché.
 // Si tampoco está en caché, responde con un error controlado (nunca null).
@@ -201,20 +233,30 @@ self.addEventListener('fetch', (event) => {
   try { url = new URL(event.request.url); } catch (e) { return; }
   if (url.hostname.endsWith('.supabase.co')) return;
 
-  event.respondWith(
-    fetch(event.request)
-      .then((respuesta) => limpiarRespuesta(respuesta).then((limpia) => {
-        const copia = limpia.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copia));
-        return limpia;
-      }))
-      .catch(() =>
-        caches.match(event.request).then((cacheada) =>
-          cacheada || new Response('Sin conexion y pagina no disponible en cache. Intenta de nuevo con senal.', {
-            status: 503,
-            headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-          })
-        )
-      )
-  );
+  const pagina = event.request.mode === 'navigate';
+  const red = fetch(event.request).then(async (respuesta) => {
+    const limpia = await limpiarRespuesta(respuesta);
+    if (limpia.ok) {
+      const copia = limpia.clone();
+      event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copia)).catch(() => {}));
+    }
+    return limpia;
+  });
+  event.respondWith((async () => {
+    try {
+      // con senal muy lenta, usa lo guardado en vez de esperar
+      if (url.origin === self.location.origin) {
+        const r = await Promise.race([red, new Promise((ok) => setTimeout(ok, pagina ? 8000 : 4000))]);
+        return r || (await guardada(event.request)) || (await red);
+      }
+      return await red;
+    } catch (e) {
+      const r = await guardada(event.request);
+      if (r) return r;
+      return pagina
+        ? new Response(SIN_SENAL, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+        : new Response('Sin conexion', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    }
+  })());
+  event.waitUntil(red.catch(() => {}));
 });

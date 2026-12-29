@@ -29,6 +29,8 @@
         <div class="clave"><input id="fClave" name="clave" type="password" autocomplete="current-password" required><button type="button" data-ojo="fClave" aria-pressed="false" aria-label="Ver u ocultar la contraseña">Ver</button></div>
         <button type="submit" id="btnEntrar">Ingresar</button>
         <div class="msg" id="msg" role="alert"></div>
+        <div class="msg" id="sinRed"><b>¿No hay cómo conectarse?</b> Puedes hacer estos reportes sin ingresar. El PDF queda en este equipo.
+          <a href="reporte-cambio-turno.html">Cambio de turno</a><a href="cambio-turno-general.html">Cambio de turno general</a><a href="reporte-diario.html">Reporte diario</a><a href="informe-procesos-constructivos-v2.html">Informe de inspecciones</a><a href="listado-firmas-digitales.html">Listado de firmas</a></div>
       </form>
       <button type="button" id="btnOlvide" class="link">Recuperar contraseña</button>
       <div id="cajaOlvide" class="oculto olvide">
@@ -208,6 +210,12 @@ async function guardarClaveNueva(accessToken, claveNueva){
   });
 })();
 
+/* Sin red no se puede ingresar: se ofrecen los reportes que funcionan solos (no muestran datos del contrato). */
+function verSinRed(){ document.getElementById('sinRed').className = 'msg info'; }
+if(!navigator.onLine) verSinRed();
+addEventListener('offline', verSinRed); addEventListener('online', function(){ document.getElementById('sinRed').className = 'msg'; });
+document.getElementById('sinRed').addEventListener('click', function(e){ if(e.target.closest('a')) try { sessionStorage.setItem('qcd_sinred', '1'); } catch(x){} });
+
 document.getElementById('frmLogin').addEventListener('submit', async function(ev){
   ev.preventDefault();
   const mail = document.getElementById('fCorreo').value.trim();
@@ -220,6 +228,7 @@ document.getElementById('frmLogin').addEventListener('submit', async function(ev
     await iniciarSesion(mail, pass);
     location.replace(destinoVolver());
   } catch(e){
+    if(e.message === '__SIN_SENAL__') verSinRed();
     msg.textContent = e.message === '__SIN_SENAL__'
       ? (navigator.onLine
           ? 'El servidor no responde (tienes señal, pero la base de datos no contesta). Espera unos minutos y vuelve a intentar; si sigue, avísale al administrador.'
