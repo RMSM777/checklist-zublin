@@ -1,7 +1,7 @@
 // Service Worker - Checklist Züblin GCC-003
 // Cachea las páginas y librerías para que la app abra aunque no haya señal.
 
-const CACHE_NAME = 'qcdigital-v62'; // sube este número cuando publiques cambios importantes
+const CACHE_NAME = 'qcdigital-v65'; // sube este número cuando publiques cambios importantes
 
 // OJO: si un archivo de esta lista no existe con ese nombre exacto (o no
 // hay señal para descargarlo en el momento de instalar), ESE archivo
@@ -34,6 +34,30 @@ const ARCHIVOS_PROPIOS = [
   './informe-procesos-constructivos-v2.html',
   './ciz-dt-conectado.html',
   './app-inicio.html',
+  './inicio-v2.html',
+  './acceso.html',
+  './v2/acceso.css',
+  './v2/app.js',
+  './v2/barlow-400.woff2',
+  './v2/barlow-500.woff2',
+  './v2/barlow-600.woff2',
+  './v2/barlow-700.woff2',
+  './v2/barlow-semi-condensed-700.woff2',
+  './v2/base.js',
+  './v2/controlpf.css',
+  './v2/controlpf.js',
+  './v2/estilo.css',
+  './v2/f-inspector.webp',
+  './v2/f-sala.webp',
+  './v2/f-tunel.webp',
+  './v2/guardia.js',
+  './v2/p-acarreo.webp',
+  './v2/p-extraccion.webp',
+  './v2/p-hundimiento.webp',
+  './v2/p-inyeccion.webp',
+  './v2/p-produccion.webp',
+  './v2/reporte.css',
+  './v2/reporte.js',
   './bitacora-turno.html',
   './bitacora-datos.js',
   './login.html',

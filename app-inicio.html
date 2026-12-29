@@ -2,6 +2,11 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<script>
+/* V2 (28-12-2026): la entrada es inicio-v2.html. El Inicio anterior queda en app-inicio.html?clasica */
+(function(){ var c = false; try { if(/[?&]clasica/.test(location.search)) sessionStorage.setItem('qcd_clasica', '1'); c = sessionStorage.getItem('qcd_clasica') === '1'; } catch(e){ c = /[?&]clasica/.test(location.search); }
+  if(!c) location.replace('inicio-v2.html' + location.hash); })();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>QC Digital</title>
 <link rel="manifest" href="manifest.json">

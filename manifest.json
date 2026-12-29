@@ -2,10 +2,10 @@
   "name": "QC Digital - Industry Quality Suite",
   "short_name": "QC Digital",
   "description": "Suite de inspecciones y reportes de terreno para faenas mineras y de construcción.",
-  "start_url": "./app-inicio.html",
+  "start_url": "./inicio-v2.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#0a0f1c",
   "theme_color": "#0d1526",
   "icons": [

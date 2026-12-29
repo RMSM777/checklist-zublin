@@ -7,7 +7,7 @@
    ====================================================================== */
 (function(){
 'use strict';
-const ENTRADA = 'acceso.html';
+const ENTRADA = 'login.html';
 const $ = id => document.getElementById(id), app = $('app'), capa = $('capa');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const f = (x, d) => x == null ? '' : x.toFixed(d == null ? 2 : d).replace('.', ',');
@@ -153,7 +153,7 @@ function celular(){
       ${PF && PF.L && PF.L.length ? `<h2 class="n">Protocolos</h2><div class="caj"><button class="fila" data-a="hoja" data-v="cambios"><span class="ico">${ico('dif')}</span><span><b>Qué cambió</b><small>${cam || 'Se compara con el próximo Excel que cargues'}</small></span></button>${old ? `<button class="fila" data-a="hoja" data-v="atraso"><span class="ico">${ico('rel')}</span><span><b>Los que se quedan atrás</b><small>El PF-${esc(old.p.n)} lleva ${plu(old.d, 'día', 'días')} abierto</small></span></button>` : ''}</div>` : ''}
       <h2 class="n">Herramientas</h2><div class="herr">${[PF && PF.acceso ? ['Control PF', 'Revisar y corregir', 'chk', 1, 'abre', 'control-pf.html'] : 0, PF && PF.acceso ? ['Malla', 'm² por frente', 'mal', 1, 'abre', 'control-pf.html#malla'] : 0, ['Cargar un Excel', 'Para cada herramienta', 'sub', 0, 'ir', 'arch'], ['Piwii', 'Dudas y reportes', 'piw', 0, 'abre', 'piwii.html']].filter(Boolean).map(h => `<button class="${h[3] ? 'na' : ''}" data-a="${h[4]}" ${h[4] === 'ir' ? `data-v="${h[5]}"` : `data-u="${h[5]}" data-t="${h[0]}"`}>${ico(h[2], 26)}<span><b>${h[0]}</b><small>${h[1]}</small></span></button>`).join('')}</div>
       ${motivos().length ? `<h2 class="n">Qué está fallando en los PF</h2>${motivos().map(m => `<div class="fila" style="min-height:46px;gap:10px"><span class="pt" style="background:var(--${m.k})"></span><span>${esc(m.t)}</span><b class="n" style="font-size:20px">${m.n}</b></div>`).join('')}` : ''}
-      <p class="ch t2" style="margin-top:26px">Versión nueva en prueba. <a href="app-inicio.html?clasica">Volver a la de siempre</a></p>`;
+      <p class="ch t2" style="margin-top:26px"><a href="app-inicio.html?clasica">Volver al Inicio anterior</a></p>`;
   } else {
     cab = `<h1 class="n">${T[S.v]}</h1>`;
     cu = S.v === 'rep' ? reportes() : S.v === 'arch' ? carga() : S.v === 'bit' ? bitacora() : `${niveles()}${sinAcceso() ? '<p class="t2" style="margin-top:12px">Tu cuenta no tiene acceso a los protocolos.</p>' : ''}<div style="margin-top:14px">${plano()}</div>`;
@@ -216,7 +216,7 @@ function hSenal(){
   const U = [['Bitácora del turno','Se guarda y sube después','bitacora-turno.html'],['Caminata interna','Se guarda y sube después','ciz-dt-conectado.html'],['Reportes','El PDF se arma en el equipo','reporte-diario.html'],['Plano de cada nivel','Última versión bajada','v2/p-produccion.webp']];
   return cabeza(on ? 'Tienes señal' : 'Estás sin señal, puedes seguir trabajando', q.length ? 'Lo que falta por subir está guardado en este equipo' : 'No tienes nada por subir') + (q.length ? `<section class="fch" style="margin:0 0 6px"><b style="font-size:18px">${on ? 'Falta por subir' : 'Se sube al volver la señal'}</b>${q.map(x => `<div class="t2" style="margin-top:4px">${plu(x[0], x[1], x[2])}</div>`).join('')}</section>` : '') + `<h3>Qué puedes usar sin señal</h3>${U.map(u => `<div class="fila"><span class="gr"><b>${u[0]}</b><small>${hayCache[u[2]] ? u[1] : 'Ábrelo una vez con señal para dejarlo guardado'}</small></span><b style="color:var(--${hayCache[u[2]] ? 'k' : 'v'})">${hayCache[u[2]] ? 'Disponible' : 'Falta bajar'}</b></div>`).join('')}<div class="fila"><span class="gr"><b>Control PF y malla</b><small>Necesitan conexión para guardar</small></span><b style="color:var(--v)">Con señal</b></div>`;
 }
-const hCuenta = () => cabeza(esc(nombre || 'Mi cuenta'), esc(SB.ses ? SB.ses.email : '')) + (contrato ? `<p>${esc(contrato.codigo)}${contrato.empresa_nombre ? ', ' + esc(contrato.empresa_nombre) : ''}</p>` : '') + `<p class="t2" style="margin-top:10px">Esta es la versión nueva, en prueba.</p><div class="fil" style="margin-top:16px"><a class="bs" href="app-inicio.html?clasica" style="text-decoration:none">Volver a la de siempre</a><button class="bs" data-a="salir">Cerrar sesión</button></div>`;
+const hCuenta = () => cabeza(esc(nombre || 'Mi cuenta'), esc(SB.ses ? SB.ses.email : '')) + (contrato ? `<p>${esc(contrato.codigo)}${contrato.empresa_nombre ? ', ' + esc(contrato.empresa_nombre) : ''}</p>` : '') + `<div class="fil" style="margin-top:16px"><a class="bs" href="app-inicio.html?clasica" style="text-decoration:none">Volver al Inicio anterior</a><button class="bs" data-a="salir">Cerrar sesión</button></div>`;
 const hLista = () => cabeza(EST[S.li][0], plu(de(S.li).length, 'protocolo', 'protocolos')) + de(S.li).map(fPF).join('');
 const HOJAS = { labor:hLabor, cierre:hCierre, atraso:hAtraso, cambios:hCambios, senal:hSenal, cuenta:hCuenta, lista:hLista };
 
@@ -321,6 +321,7 @@ let leyendo = null, leido = 0;
 function carga2(){ return leyendo = leyendo || (async () => { await Promise.all([leeColas(), leeBorradores()]); pinta(); if(navigator.onLine){ await Promise.all([leeCuenta(), leeBit().then(pinta), leePF().then(pinta)]); leido = Date.now(); } pinta(); })().finally(() => { leyendo = null; }); }
 
 (async () => {
+  try { sessionStorage.removeItem('qcd_clasica'); } catch(e){}
   SB.cargar(); if(!SB.ses || !SB.ses.refresh){ location.replace('login.html?volver=inicio-v2.html'); return; }
   try { const c = JSON.parse(almacen.get('qcd_v2_cuenta') || 'null'); if(c && c.uid === SB.ses.uid){ contrato = c.contrato; nombre = c.nombre; } } catch(e){}
   const ha = { '#reportes':'rep', '#excel':'arch', '#plano':'pla', '#bitacora':'bit' }[location.hash]; if(ha) S.v = ha; history.replaceState(foto(), ''); const g = await CAJA.get(K()); if(g){ PF = g; nivelInicial(); }

@@ -1,172 +1,68 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>QC Digital — Ingresar</title>
-<meta name="theme-color" content="#0a0f1c">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>QC Digital, control de calidad digital para tu industria</title>
+<meta name="description" content="Reportería de inspección en terreno para minería subterránea, obra civil e industria. Ingreso para inspectores.">
+<meta property="og:title" content="QC Digital, control de calidad digital para tu industria">
+<meta property="og:description" content="Reportería en terreno, trazabilidad y paneles ejecutivos en un solo lugar.">
+<meta name="theme-color" content="#0d1526">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="QC Digital">
-<style>
-  :root{
-    --navy-deep:#0a0f1c;
-    --navy:#0d1526;
-    --navy-mid:#16213a;
-    --naranjo:#f5851f;
-    --naranjo-suave:#ffb15c;
-    --texto:#eef1f6;
-    --tenue:#93a0b8;
-    --linea:rgba(255,255,255,.10);
-  }
-  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body{ height:100%; }
-  body{
-    margin:0; background:var(--navy-deep); color:var(--texto);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
-    font-size:15px; line-height:1.5;
-  }
-
-  .pantalla{ min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; }
-  @media (min-width:820px){ .pantalla{ flex-direction:row; } }
-
-  /* ---------- Lado de marca ---------- */
-  .marca{
-    position:relative; overflow:hidden; flex:1.15; min-height:220px;
-    display:flex; flex-direction:column; justify-content:flex-end;
-    padding:34px 30px; padding-top:calc(34px + env(safe-area-inset-top));
-    background:
-      radial-gradient(120% 90% at 15% 100%, rgba(245,133,31,.20), transparent 60%),
-      radial-gradient(90% 70% at 85% 0%, rgba(245,133,31,.14), transparent 55%),
-      linear-gradient(160deg, var(--navy) 0%, var(--navy-deep) 70%);
-  }
-  .marca::before, .marca::after{
-    content:""; position:absolute; border-radius:50%; filter:blur(60px); opacity:.55; pointer-events:none;
-  }
-  .marca::before{ width:280px; height:280px; background:var(--naranjo); left:-90px; bottom:-90px; }
-  .marca::after{ width:220px; height:220px; background:var(--navy-mid); right:-60px; top:-60px; opacity:.9; }
-  @media (prefers-reduced-motion: no-preference){
-    .marca::before{ animation:deriva 14s ease-in-out infinite alternate; }
-  }
-  @keyframes deriva{ from{ transform:translate(0,0); } to{ transform:translate(24px,-18px); } }
-
-  .marca-contenido{ position:relative; z-index:1; }
-  .hex{ width:50px; height:50px; display:block; margin-bottom:16px; }
-  .wordmark{ font-size:clamp(32px,6.4vw,50px); font-weight:800; letter-spacing:-.01em; line-height:.98; }
-  .wordmark .qc{ color:var(--naranjo); }
-  .tagline{ margin-top:9px; font-size:11.5px; font-weight:700; letter-spacing:.16em;
-             text-transform:uppercase; color:var(--tenue); }
-  /* ---------- Panel de acceso ---------- */
-  .panel{ flex:1; background:var(--navy); display:flex; align-items:center; justify-content:center;
-          padding:36px 26px calc(36px + env(safe-area-inset-bottom)); }
-  .caja{ width:100%; max-width:360px; }
-  .caja h1{ margin:0 0 4px; font-size:19px; font-weight:700; }
-  .caja .sub{ margin:0 0 24px; font-size:12.5px; color:var(--tenue); }
-
-  label{ display:block; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
-         color:var(--tenue); margin:0 0 6px; }
-  input{
-    width:100%; background:rgba(255,255,255,.045); border:1px solid var(--linea); border-radius:9px;
-    padding:12px 13px; color:var(--texto); font-size:15px; margin-bottom:16px; font-family:inherit;
-  }
-  input::placeholder{ color:#5c6478; }
-  input:focus{ outline:none; border-color:var(--naranjo); background:rgba(245,133,31,.07); }
-
-  button[type="submit"]{
-    width:100%; padding:14px; border:none; border-radius:10px; margin-top:2px;
-    background:linear-gradient(135deg,var(--naranjo),var(--naranjo-suave));
-    color:#211505; font-weight:800; font-size:15px; cursor:pointer; font-family:inherit;
-    box-shadow:0 10px 22px rgba(245,133,31,.22);
-  }
-  button[type="submit"]:disabled{ opacity:.6; cursor:not-allowed; box-shadow:none; }
-
-  .msg{ margin-top:14px; font-size:12.5px; padding:10px 12px; border-radius:8px; display:none; line-height:1.45; }
-  .msg.err{ display:block; background:rgba(198,40,40,.15); color:#ff9d95; border:1px solid rgba(198,40,40,.32); }
-
-  .nota{ margin-top:28px; font-size:11.5px; color:var(--tenue); line-height:1.55; text-align:center; }
-  .nota b{ color:#c3cbdc; }
-
-  .cargando{ text-align:center; color:var(--tenue); font-size:13px; }
-
-  .msg.ok{ display:block; background:rgba(46,125,50,.15); color:#8fe39a; border:1px solid rgba(46,125,50,.35); }
-  .oculto{ display:none !important; }
-  .ayuda-clave{ margin:0 0 20px; font-size:12px; color:var(--tenue); line-height:1.5; }
-  .link-olvide{ display:block; margin:14px auto 0; background:none; border:none; color:var(--naranjo-suave);
-                 font-size:13px; font-weight:700; cursor:pointer; font-family:inherit; text-decoration:underline; }
-  .caja-olvide{ margin-top:12px; padding:12px; border:1px solid var(--linea); border-radius:10px; background:rgba(255,255,255,.03); }
-  .btn-sec{ width:100%; padding:11px; border-radius:9px; border:1px solid var(--naranjo); background:transparent;
-            color:var(--naranjo-suave); font-weight:800; font-size:14px; cursor:pointer; font-family:inherit; }
-  .btn-sec:disabled{ opacity:.6; cursor:not-allowed; }
-</style>
+<link rel="stylesheet" href="v2/acceso.css">
 </head>
 <body>
+<div class="fondo" aria-hidden="true"><i class="f-tunel ver"></i><i class="f-inspector"></i><i class="f-plano"></i><i class="f-sala"></i></div>
+<main data-ver="inicio">
+  <header><div class="marca"><svg width="44" height="44" viewBox="0 0 512 512" aria-hidden="true" style="flex: none"><polygon points="256,66 420.5,161 420.5,351 256,446 91.5,351 91.5,161" fill="none" stroke="#f5851f" stroke-width="26"></polygon><path d="M181,260 L231,310 L339,194" fill="none" stroke="#f5851f" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"></path></svg><span><b class="n">QC Digital</b><small>Industry Quality Suite</small></span></div></header>
+  <div class="tit"><p class="rub">Minería, obra civil e industria</p><h1 class="n">Control de calidad <i>digital</i> para tu industria</h1></div>
+  <section class="login" aria-label="Ingreso"><div class="caja">
 
-<div class="pantalla">
-  <div class="marca">
-    <div class="marca-contenido">
-      <svg class="hex" viewBox="0 0 60 60" role="img" aria-label="QC Digital">
-        <polygon points="30,2 55,16 55,44 30,58 5,44 5,16"
-                 fill="#16213a" stroke="#f5851f" stroke-width="2.5"/>
-        <text x="30" y="37" text-anchor="middle" font-family="-apple-system,Segoe UI,Roboto,Arial,sans-serif"
-              font-size="18" font-weight="800" fill="#f5851f">QC</text>
-      </svg>
-      <div class="wordmark"><span class="qc">QC</span> DIGITAL</div>
-      <div class="tagline">Industry Quality Suite</div>
-    </div>
-  </div>
-
-  <div class="panel">
-    <div class="caja">
-
-      <div id="vistaLogin">
-        <h1>Ingresar</h1>
-        <p class="sub">Ingresa con el correo registrado en el sistema.</p>
-
-        <form id="frmLogin" autocomplete="on">
-          <label for="fCorreo">Correo</label>
-          <input id="fCorreo" name="correo" type="email" autocomplete="username" placeholder="nombre@correo.cl" required>
-
-          <label for="fClave">Contraseña</label>
-          <input id="fClave" name="clave" type="password" autocomplete="current-password" placeholder="••••••••" required>
-
-          <button type="submit" id="btnEntrar">Ingresar</button>
-          <div class="msg" id="msg"></div>
-        </form>
-
-        <button type="button" id="btnOlvide" class="link-olvide">¿Olvidaste tu contraseña?</button>
-        <div id="cajaOlvide" class="oculto caja-olvide">
-          <p class="sub" style="margin:0 0 10px">Escribe tu correo arriba y toca <b>Enviar enlace</b>. Te llegará un correo para elegir una contraseña nueva (revisa también Spam).</p>
-          <button type="button" id="btnEnviarEnlace" class="btn-sec">Enviar enlace</button>
-          <div class="msg" id="msgOlvide"></div>
-        </div>
-
-        <p class="nota"><b>Las cuentas las habilita el administrador del contrato.</b><br>
-        ¿No puedes entrar? Contacta a tu inspector a cargo para que revise tu correo y clave.</p>
+    <div id="vistaLogin">
+      <h2>Ingresa a tu cuenta</h2>
+      <form id="frmLogin" autocomplete="on">
+        <label for="fCorreo">Correo</label>
+        <input id="fCorreo" name="correo" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        <label for="fClave">Contraseña</label>
+        <div class="clave"><input id="fClave" name="clave" type="password" autocomplete="current-password" required><button type="button" data-ojo="fClave" aria-pressed="false" aria-label="Ver u ocultar la contraseña">Ver</button></div>
+        <button type="submit" id="btnEntrar">Ingresar</button>
+        <div class="msg" id="msg" role="alert"></div>
+      </form>
+      <button type="button" id="btnOlvide" class="link">Recuperar contraseña</button>
+      <div id="cajaOlvide" class="oculto olvide">
+        <p>Escribe tu correo arriba y toca <b>Enviar enlace</b>. Te llega un correo para elegir una contraseña nueva. Revisa también Spam.</p>
+        <button type="button" id="btnEnviarEnlace" class="sec">Enviar enlace</button>
+        <div class="msg" id="msgOlvide" role="status"></div>
       </div>
-
-      <div id="vistaRecuperar" class="oculto">
-        <h1>Definir nueva contraseña</h1>
-        <p class="sub">Este enlace de recuperación te identificó correctamente. Elige una contraseña nueva para tu cuenta.</p>
-
-        <form id="frmRecuperar" autocomplete="off">
-          <label for="fClaveNueva">Contraseña nueva</label>
-          <input id="fClaveNueva" name="claveNueva" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required minlength="6">
-
-          <label for="fClaveConfirmar">Confirmar contraseña</label>
-          <input id="fClaveConfirmar" name="claveConfirmar" type="password" autocomplete="new-password" placeholder="Repite la contraseña" required minlength="6">
-
-          <button type="submit" id="btnGuardarClave">Guardar y entrar</button>
-          <div class="msg" id="msgRecuperar"></div>
-        </form>
-
-        <p class="ayuda-clave">Si el enlace ya venció (dura 60 minutos) o ya fue usado, vuelve a pedir uno con "¿Olvidaste tu contraseña?".</p>
-      </div>
-
+      <p class="nota">Las cuentas las habilita el administrador del contrato.</p>
     </div>
-  </div>
-</div>
 
+    <div id="vistaRecuperar" class="oculto">
+      <h2>Elige tu contraseña nueva</h2>
+      <form id="frmRecuperar" autocomplete="off">
+        <label for="fClaveNueva">Contraseña nueva, mínimo 6 caracteres</label>
+        <div class="clave"><input id="fClaveNueva" name="claveNueva" type="password" autocomplete="new-password" required minlength="6"><button type="button" data-ojo="fClaveNueva" aria-pressed="false" aria-label="Ver u ocultar la contraseña">Ver</button></div>
+        <label for="fClaveConfirmar">Repite la contraseña</label>
+        <input id="fClaveConfirmar" name="claveConfirmar" type="password" autocomplete="new-password" required minlength="6">
+        <button type="submit" id="btnGuardarClave">Guardar y entrar</button>
+        <div class="msg" id="msgRecuperar" role="alert"></div>
+      </form>
+      <p class="nota">El enlace dura 60 minutos y sirve una sola vez.</p>
+    </div>
+
+</section>
+  <div class="tabs" role="tablist" aria-label="Sobre QC Digital"><button type="button" role="tab" id="t-inicio" aria-controls="p-inicio" aria-selected="true" tabindex="0" data-f="tunel">Inicio</button><button type="button" role="tab" id="t-como" aria-controls="p-como" aria-selected="false" tabindex="-1" data-f="tunel">Cómo funciona</button><button type="button" role="tab" id="t-plataforma" aria-controls="p-plataforma" aria-selected="false" tabindex="-1" data-f="inspector">Plataforma</button><button type="button" role="tab" id="t-modulos" aria-controls="p-modulos" aria-selected="false" tabindex="-1" data-f="plano">Módulos</button><button type="button" role="tab" id="t-empresa" aria-controls="p-empresa" aria-selected="false" tabindex="-1" data-f="tunel">Quiénes somos</button><button type="button" role="tab" id="t-contacto" aria-controls="p-contacto" aria-selected="false" tabindex="-1" data-f="sala">Contacto</button></div>
+  <div class="info">
+    <div role="tabpanel" id="p-inicio" aria-labelledby="t-inicio"><p class="sub">Reportería de inspección diseñada por quienes trabajan en terreno. Se registra el avance en la labor y la plataforma entrega tablas, gráficos y porcentajes listos para gerencia, el mismo día.</p><div class="cif"><div><b class="n">13</b>reportes en producción</div><div><b class="n">100%</b>digital, sin papel</div><div><b class="n">24/7</b>disponible en terreno</div><div><b class="n">2</b>módulos: inspección y laboratorio</div></div></div>
+    <div role="tabpanel" id="p-como" aria-labelledby="t-como" hidden><h2 class="n">Del frente a la sala de control</h2><div class="pas"><article><div class="ph"><img src="v2/f-inspector.webp" alt="Inspección en terreno, sin papel" loading="lazy"></div><h3 class="n">Inspección en terreno, sin papel</h3><p>El inspector registra el avance directo en la labor, con casco y tablet, incluso sin señal. Los datos quedan trazados con hora, nivel y responsable.</p></article><article><div class="ph"><svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Ejemplo de panel con porcentajes" style="display: block; width: 100%; height: 100%; background: #16213a"><circle cx="104" cy="128" r="58" fill="none" stroke="#6fdc9b" stroke-width="20" stroke-dasharray="232 364" transform="rotate(-90 104 128)"></circle><circle cx="104" cy="128" r="58" fill="none" stroke="#8fbcff" stroke-width="20" stroke-dasharray="84 364" stroke-dashoffset="-235" transform="rotate(-90 104 128)"></circle><circle cx="104" cy="128" r="58" fill="none" stroke="#f5851f" stroke-width="20" stroke-dasharray="39 364" stroke-dashoffset="-322" transform="rotate(-90 104 128)"></circle><text x="104" y="139" text-anchor="middle" fill="#fff" font-size="32" font-weight="700" font-family="Barlow Semi Condensed, Barlow, sans-serif">64%</text><g fill="#f5851f"><rect x="212" y="142" width="24" height="54" rx="4"></rect><rect x="246" y="116" width="24" height="80" rx="4"></rect><rect x="280" y="128" width="24" height="68" rx="4"></rect><rect x="314" y="84" width="24" height="112" rx="4"></rect><rect x="348" y="62" width="24" height="134" rx="4"></rect></g><path d="M204 197h176" stroke="#5f78ab" stroke-width="2"></path></svg></div><h3 class="n">Gráficos y porcentajes automáticos</h3><p>Al cargar el archivo del turno, la plataforma genera tablas, gráficos y porcentajes de avance listos para presentar.</p></article><article><div class="ph"><img src="v2/f-sala.webp" alt="Decisiones en la sala de control" loading="lazy"></div><h3 class="n">Decisiones en la sala de control</h3><p>Gerencia y jefaturas revisan un solo panel consolidado: adherencia al programa, desviaciones y frentes críticos del día.</p></article></div></div>
+    <div role="tabpanel" id="p-plataforma" aria-labelledby="t-plataforma" hidden><h2 class="n">De la libreta al panel ejecutivo</h2><p class="int">Cada reporte nació de una necesidad real en la mina: revisar más frentes de trabajo, en menos tiempo, con información confiable y comparable entre turnos y niveles.</p><div class="seis"><div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f5851f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3 17h18M5 17v-3a7 7 0 0 1 14 0v3M10 7V4h4v3"></path></svg><span><b>Terreno primero</b>Formularios pensados para usar con guantes, casco y poca luz. Funciona en celular y tablet.</span></div><div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f5851f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"></path></svg><span><b>Gráficos automáticos</b>Se carga el archivo y la plataforma arma las tablas, los avances y los porcentajes.</span></div><div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f5851f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 20h16M5 15l10-10 3 3L8 18l-4 1z"></path></svg><span><b>Trazabilidad y firmas</b>Registro de charlas, asistencia y firmas digitales con respaldo verificable.</span></div><div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f5851f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"></path></svg><span><b>Cierre de turno más rápido</b>Lo que antes tomaba horas de transcripción queda listo al terminar la caminata.</span></div><div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f5851f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 3 3 8l9 5 9-5zM3 13l9 5 9-5"></path></svg><span><b>Escalable por contrato</b>Cada empresa, contrato o proyecto se configura por separado, sin mezclar información.</span></div><div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f5851f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z"></path></svg><span><b>Acceso controlado</b>Sesión protegida y control de quién ve y edita cada reporte.</span></div></div></div>
+    <div role="tabpanel" id="p-modulos" aria-labelledby="t-modulos" hidden><h2 class="n">Módulos</h2><div class="mod"><div><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#f5851f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M9 4h6v3H9zM9 5H5v16h14V5h-4M8 12h8M8 16h5"></path></svg><h3 class="n">Reportes de Inspección</h3><p>Checklist de terreno, reportes diarios, control DT, procesos constructivos, avances, firmas digitales, protocolos y malla.</p><b class="ok">Activo, se abre con tu cuenta</b></div><div><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#f5851f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.4 2h11.2A1.5 1.5 0 0 0 19 19L14 9V3"></path></svg><h3 class="n">Laboratorio</h3><p>Ensayos, certificados de cumplimiento y control por labor según plan de inspección y fortificación.</p><b class="pr">Próximamente</b></div></div></div>
+    <div role="tabpanel" id="p-empresa" aria-labelledby="t-empresa" hidden><h2 class="n">Nacida en la mina, pensada para la industria</h2><p>QC Digital es una iniciativa desarrollada desde el propio frente de trabajo. Su autor es inspector de calidad en minería subterránea, y cada formulario responde a un problema concreto del turno: información dispersa, reportes tardíos y avances difíciles de comparar entre niveles.</p><p>Hoy la plataforma opera en un contrato real de minería subterránea y está diseñada para replicarse en otras empresas, contratos y disciplinas: construcción, montaje, fortificación y control de procesos.</p><div class="dosq"><div><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#f5851f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 21V5h10v16M14 10h6v11M2 21h20M8 9h2M8 13h2M8 17h2"></path></svg><b>Multiempresa</b>Configuración independiente por empresa y contrato, con su propia identidad y datos.</div><div><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#f5851f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-4.5"></path></svg><b>Estándar de calidad</b>Registros verificables, listos para auditoría y revisión de la línea de mando.</div></div></div>
+    <div role="tabpanel" id="p-contacto" aria-labelledby="t-contacto" hidden><h2 class="n">¿Quieres implementarlo en tu operación?</h2><p class="int">La plataforma se adapta al estándar de calidad de cada empresa y contrato.</p><p class="bo"><a class="bn" href="mailto:contacto@qcdigital.cl">Solicitar una demo</a></p><div class="aut"><b class="n">Rodrigo Moraga San Martín</b>Ingeniero Industrial<br>Inspector de calidad, minería subterránea</div><p class="int">Plataforma de control de calidad digital para operaciones industriales y mineras. Reportería en terreno, trazabilidad y paneles ejecutivos en un solo lugar.</p><p class="cr">© 2026 QC Digital. Desarrollado por Rodrigo Moraga San Martín, Ingeniero Industrial.</p></div>
+  </div>
+</main>
 <script>
 /* ======================================================================
    Login compartido de QC Digital. Guarda la sesion bajo la MISMA clave
@@ -180,10 +76,9 @@ const SB_KEY = 'sb_publishable_0SWuQqmBvxJYNKIal8MQNQ_NbyEMCCe';
 const CLAVE_SESION = 'cizdt_sesion';
 
 function destinoVolver(){
-  const p = new URLSearchParams(location.search).get('volver') || 'app-inicio.html';
-  /* nunca seguir a otro dominio: solo rutas relativas dentro de la suite */
-  if(/^https?:\/\//i.test(p) || p.startsWith('//')) return 'app-inicio.html';
-  return p;
+  /* solo páginas de esta misma aplicación: nunca otro sitio ni otro tipo de dirección */
+  const p = new URLSearchParams(location.search).get('volver') || '';
+  return /^[a-z0-9-]+\.html(\?[\w=&-]*)?(#[\w-]*)?$/i.test(p) && !/^(login|index|acceso)\.html/i.test(p) ? p : 'inicio-v2.html';
 }
 
 const almacen = (function(){
@@ -329,7 +224,7 @@ document.getElementById('frmLogin').addEventListener('submit', async function(ev
       ? (navigator.onLine
           ? 'El servidor no responde (tienes señal, pero la base de datos no contesta). Espera unos minutos y vuelve a intentar; si sigue, avísale al administrador.'
           : 'Sin conexión: para entrar la primera vez necesitas señal.')
-      : e.message === 'Invalid login credentials' ? 'Correo o contraseña incorrectos. Si no la recuerdas, usa "¿Olvidaste tu contraseña?".'
+      : e.message === 'Invalid login credentials' ? 'Correo o contraseña incorrectos. Si no la recuerdas, usa “Recuperar contraseña”.'
       : (e.message || 'No se pudo entrar.');
     msg.className = 'msg err';
     btn.disabled = false; btn.textContent = 'Ingresar';
@@ -397,6 +292,15 @@ document.getElementById('btnEnviarEnlace').addEventListener('click', async funct
     if(ses && ses.refresh){ location.replace(destinoVolver()); }
   } catch(e){}
 })();
+
+document.querySelectorAll('[data-ojo]').forEach(function(b){ b.addEventListener('click', function(){ const c = document.getElementById(b.dataset.ojo), v = c.type === 'password'; c.type = v ? 'text' : 'password'; b.textContent = v ? 'Ocultar' : 'Ver'; b.setAttribute('aria-pressed', v); }); });
+/* pestañas de la presentación */
+(function(){
+  const M = document.querySelector('main'), T = [...document.querySelectorAll('[role=tab]')];
+  function abre(t, foco){ T.forEach(function(x){ const s = x === t; x.setAttribute('aria-selected', s); x.tabIndex = s ? 0 : -1; document.getElementById(x.getAttribute('aria-controls')).hidden = !s; }); M.dataset.ver = t.id.slice(2); document.querySelectorAll('.fondo i').forEach(function(i){ i.classList.toggle('ver', i.className.split(' ')[0] === 'f-' + t.dataset.f); }); if(foco) t.focus(); t.scrollIntoView({ block:'nearest', inline:'center' }); }
+  T.forEach(function(t, n){ t.addEventListener('click', function(){ abre(t); }); t.addEventListener('keydown', function(e){ const d = { ArrowRight:1, ArrowLeft:-1 }[e.key]; if(d){ e.preventDefault(); abre(T[(n + d + T.length) % T.length], true); } }); });
+})();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(function(){});
 </script>
 </body>
 </html>
