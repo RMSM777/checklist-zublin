@@ -1,7 +1,7 @@
 // Service Worker - Checklist Züblin GCC-003
 // Cachea las páginas y librerías para que la app abra aunque no haya señal.
 
-const CACHE_NAME = 'qcdigital-v66'; // sube este número cuando publiques cambios importantes
+const CACHE_NAME = 'qcdigital-v67'; // sube este número cuando publiques cambios importantes
 
 // OJO: si un archivo de esta lista no existe con ese nombre exacto (o no
 // hay señal para descargarlo en el momento de instalar), ESE archivo
@@ -160,7 +160,7 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE_NAME).then((cache) =>
       Promise.allSettled(
         ARCHIVOS_PROPIOS.map((ruta) =>
-          fetch(ruta)
+          fetch(ruta, { cache: 'reload' })
             .then((respuesta) => {
               if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
               return limpiarRespuesta(respuesta);
@@ -187,6 +187,7 @@ self.addEventListener('activate', (event) => {
       try {
         const vieja = await caches.open(n);
         for (const pedido of await vieja.keys()) {
+          if (/[?&]v=\d+$/.test(pedido.url) && /\/v2\//.test(pedido.url)) continue; // diseño de versiones pasadas
           if (await nueva.match(pedido)) continue;
           const r = await vieja.match(pedido);
           if (r && r.ok) await nueva.put(pedido, r);
@@ -234,7 +235,10 @@ self.addEventListener('fetch', (event) => {
   if (url.hostname.endsWith('.supabase.co')) return;
 
   const pagina = event.request.mode === 'navigate';
-  const red = fetch(event.request).then(async (respuesta) => {
+  // los archivos propios siempre se comparan con el servidor: el dominio
+  // permite guardarlos horas y los cambios de diseño no se veian (29-12-2026)
+  const propio = url.origin === self.location.origin;
+  const red = (pagina || !propio ? fetch(event.request) : fetch(event.request, { cache: 'no-cache' })).then(async (respuesta) => {
     const limpia = await limpiarRespuesta(respuesta);
     if (limpia.ok) {
       const copia = limpia.clone();
@@ -245,9 +249,10 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     try {
       // con senal muy lenta, usa lo guardado en vez de esperar
-      if (url.origin === self.location.origin) {
+      if (propio) {
         const r = await Promise.race([red, new Promise((ok) => setTimeout(ok, pagina ? 8000 : 4000))]);
-        return r || (await guardada(event.request)) || (await red);
+        // un archivo con version nueva (?v=) no se reemplaza por el antiguo solo por lentitud
+        return r || (!pagina && url.search ? await caches.match(event.request) : await guardada(event.request)) || (await red);
       }
       return await red;
     } catch (e) {
