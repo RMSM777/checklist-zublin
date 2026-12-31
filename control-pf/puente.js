@@ -67,8 +67,10 @@ const choque = por => { hayNuevo(por); const e = new Error('Otra persona cambió
 
 // Junta dos cambios hechos sobre lo mismo. Devuelve undefined si los dos cambiaron el mismo dato de distinta forma.
 let histMal = false; // no se guardaron los completados: tampoco se anota ese Excel como el último
+const delExcel = new Set();
 function junta(ruta, mio) {
   const antes = sabe.get(ruta), suyo = base.get(ruta)?.datos;
+  if (delExcel.has(ruta)) return { ...mio, ok: { ...suyo?.ok, ...mio.ok } }; // manda el último Excel, aunque otra persona haya guardado algo entremedio
   if (ruta === 'config/ultimo' && histMal) return undefined;
   if (igual(antes, suyo) || igual(mio, suyo)) return mio;
   if (/^config\/(vistos|planillaVistos)$/.test(ruta)) { const A = new Set(antes?.k), M = new Set(mio.k), S = new Set(suyo?.k); return { ...mio, k: [...new Set([...S, ...M])].filter(k => S.has(k) && M.has(k) || !A.has(k)) }; }
@@ -86,7 +88,7 @@ function junta(ruta, mio) {
   }
   return r;
 }
-const manda = (docs, juntos) => pide('rpc/pf_guarda', { method: 'POST', body: JSON.stringify({ docs: [...docs].map(([ruta, datos]) => ({ ruta, datos, v: base.get(ruta)?.v ?? null })), juntos }) });
+const manda = (docs, juntos) => pide('rpc/pf_guarda2', { method: 'POST', body: JSON.stringify({ app: 71, docs: [...docs].map(([ruta, datos]) => ({ ruta, datos, v: base.get(ruta)?.v ?? null })), juntos }) });
 async function envia(m) { // devuelve los errores por ruta
   const mal = new Map(); let faltan = new Map(m);
   for (let i = 0; faltan.size; i++) {
@@ -103,7 +105,7 @@ let otro = null;
 let cola = null, fila = Promise.resolve();
 const enFila = f => { const p = fila.then(f); fila = p.catch(() => {}); return p; };
 async function guarda(ruta, datos) {
-  ruta = real(ruta);
+  ruta = real(ruta); datos = copia(datos); if (datos._x) { delExcel.add(ruta); delete datos._x; } else delExcel.delete(ruta);
   if (!cola) { const c = cola = { m: new Map() }; c.p = new Promise(r => setTimeout(r, 25)).then(() => { cola = null; return enFila(() => envia(c.m)); }); }
   cola.m.set(ruta, copia(datos)); const mal = (await cola.p).get(ruta); if (mal) throw mal;
 }
@@ -111,7 +113,7 @@ async function guarda(ruta, datos) {
 const partes = new Map();
 async function guardaPartes(n) {
   const m = new Map([...partes, ['config/hist', copia(n)]]), j = await enFila(() => manda(m, true));
-  if (j.malos.length) { histMal = true; throw choque(j.malos[0].por); }
+  if (j.malos.length) { for (const x of j.malos) base.set(x.ruta, { v: x.v ?? undefined, datos: x.datos ?? undefined, por: x.por }); histMal = true; const e = new Error('Otra persona cargó otro Excel.'); e.choque = true; throw e; } histMal = false;
   for (const x of j.bien) anota({ ruta: x.ruta, datos: m.get(x.ruta), actualizado_en: x.v, por: ses.uid }); partes.clear();
 }
 let hist = null;
@@ -147,6 +149,12 @@ async function mira() {
   }); } catch {} mirando = false;
 }
 setInterval(mira, 30000); addEventListener('visibilitychange', mira);
+/* una pestaña que quedó abierta desde antes de publicar sigue con las reglas viejas: se revisa al volver a ella, cada 10 minutos y antes de cargar un Excel */
+const versionDe = t => /lote\.js\?v=(\w+)/.exec(t)?.[1], miVersion = versionDe([...document.scripts].map(s => s.src).join(' ')) || versionDe(document.documentElement.innerHTML); let revisada = 0;
+async function hayVersion() { try { const r = await fetch('control-pf.html', { cache: 'no-store' }), v = r.ok && versionDe(await r.text()); const m = versionDe([...document.scripts].map(s => s.src).join(' ')) || miVersion; return !!(v && m && v !== m); } catch { return false; } }
+window.versionVieja = async () => { if (!await hayVersion()) return false; const k = 'pf-act', a = +sessionStorage.getItem(k) || 0; if (Date.now() - a < 120000) return false; sessionStorage.setItem(k, Date.now()); setTimeout(() => location.reload(), 2500); return true; };
+async function avisaVersion() { if (document.hidden || Date.now() - revisada < 600000) return; revisada = Date.now(); if (await hayVersion()) { const e = document.getElementById('nuevo'); if (e) { e.firstChild.textContent = 'Hay una versión nueva de esta herramienta. '; e.lastChild.textContent = 'Actualizar'; e.hidden = false; } } }
+addEventListener('load', () => setTimeout(avisaVersion, 4000)); setInterval(avisaVersion, 60000); addEventListener('visibilitychange', avisaVersion);
 const downloads = { async save({ filename, data }) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } };
 
 let abierta; // comprueba una vez que la cuenta tenga acceso

@@ -55,7 +55,7 @@ h1,h2,h3,p{margin:0}[hidden]{display:none!important}
 #med{position:absolute;left:10px;top:124px}
 
 .cap button svg{flex:none}.cap b,.cn{font-weight:400;color:var(--tx2);font-size:14px}.cap [aria-pressed=true] b{color:inherit}.pil [aria-pressed=true] .cn{color:inherit}.fils{display:flex;flex-direction:column;gap:8px}
-#ley{position:absolute;left:10px;bottom:10px;display:flex;gap:12px;padding:6px 12px;border-radius:14px;background:rgba(13,21,38,.82);font-size:14px;pointer-events:none}#ley span{display:flex;align-items:center;gap:6px}#ley i{width:10px;height:10px;border-radius:5px}
+#ley{position:absolute;left:10px;bottom:10px;display:flex;gap:12px;padding:6px 12px;border-radius:14px;background:rgba(13,21,38,.82);font-size:14px;pointer-events:none}#fdwg{position:absolute;left:10px;bottom:52px;display:flex;align-items:center;gap:12px;min-height:44px;padding:0 6px 0 16px;border:0;border-radius:22px;background:#24345a;color:#fff;font:inherit;font-size:15px;cursor:pointer}#fdwg[hidden]{display:none}#fdwg b{display:grid;place-items:center;height:34px;padding:0 14px;border-radius:17px;background:#f5851f;color:#0d1526}#ley span{display:flex;align-items:center;gap:6px}#ley i{width:10px;height:10px;border-radius:5px}
 #tabs{display:none}
 
 /* cifras, tortas y barras */

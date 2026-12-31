@@ -92,7 +92,7 @@ function armar(F, i, mapa) { // filas -> PF. Un PF puede ocupar varias filas (un
   if (sueltas) av.push(`${pl(sueltas, 'fila quedó', 'filas quedaron')} fuera porque no se reconoce su N° de PF.`);
   // columnas en las que manda este archivo, también cuando la celda viene en blanco. Si en un archivo grande una columna viene vacía entera, es que Dalux no la mandó
   const conDato = k => k === 'paradas' ? X.some(p => p.paradas.length) : X.some(p => !vacio(p[k])), trae = new Set([...hay].filter(k => k !== 'pf' && k !== 'm_nota' && !k.startsWith('q_'))); if (hay.has('q_n') && hay.has('q_pk')) trae.add('paradas');
-  if (X.length >= 50) for (const k of trae) if (!conDato(k)) trae.delete(k);
+  if (X.length >= 50) for (const k of trae) if (!conDato(k)) { trae.delete(k); X.forEach(x => x.sin.includes(k) || x.sin.push(k)); }
   return { pfs: X, av, trae };
 }
 // Dalux no dice hacia dónde avanza la labor: se deduce de cómo empalman sus PF
@@ -105,17 +105,16 @@ function direccion(L) {
     g.forEach(p => p.dir ||= s < 0 ? 'PK menor' : 'PK mayor'); g.forEach(p => { const c = corrido(p, g); if (c) p.dir = c.pf.dir; });
     for (const q of cadena(g[0].labor, g).C) if (q.de && (q.giro || q.d !== q.sv)) q.p.dir = q.d > 0 ? 'PK mayor' : 'PK menor'; }
 }
-/* Junta el PF guardado con el del Excel nuevo. Lo que la persona anotó a mano y el Excel no trae se conserva.
-   En las columnas que el Excel sí trae manda el Excel, también si la celda viene en blanco: borrar un dato en Dalux es una corrección
-   (Rodrigo, 31-12-2026: al PF-1071 y al 1072 se les quitó la primera capa y la página seguía mostrando la anterior) */
-const une = (v, n, trae = new Set(), fuera = []) => { if (!v) return n; const o = { ...v, ...Object.fromEntries(Object.entries(n).filter(([k, x]) => !vacio(x) && k !== 'paradas' && k !== 'ok' && k !== 'sin' && !(k === 'tipo' && n.sin.includes('tipo') && !v.sin?.includes('tipo')))) };
-  const quita = k => { if (vacio(o[k])) return; fuera.push([k, o[k]]); delete o[k]; };
-  for (const k of trae) if (k !== 'paradas' && vacio(n[k]) && !n.sin.includes(k) && !raro.get(n)?.has(k)) quita(k);
-  // "Aplica" no viene en el Excel: se dedujo de la guía o de los m³ y se va con ellos
-  for (const q of ['r', 's']) if (!trae.has(q + '_ap') && v[q + '_ap'] === 'SI' && vacio(n[q + '_ap']) && trae.has(q + '_guia') && vacio(n[q + '_guia']) && vacio(n[q + '_rec'])) { delete o[q + '_ap']; delete o[q + '_fib']; }
-  if (!trae.has('p_fib') && v.p_fib === 'SI' && vacio(n.p_fib) && trae.has('p_ft')) { delete o.p_fib; delete o.p_fl; }
-  if (trae.has('paradas') && !n.paradas.length && o.paradas?.length) { fuera.push(['paradas', o.paradas.map(x => x.n).join(', ')]); o.paradas = []; }
-  if (n.paradas.length) o.paradas = n.paradas.map(x => { const w = (v.paradas || []).find(y => String(y.n) === x.n && mm(y.pk) === mm(x.pk)); return w ? { ...x, b: x.b || w.b, o: x.o || w.o } : x; }); o.sin = n.sin.filter(k => k === 'paradas' ? !o.paradas?.length : k === 'p_b' || k === 'p_o' ? !o.paradas?.some(x => !vacio(x[k[2]])) : k === 'tipo' || k === 'dir' ? !v.sin || v.sin.includes(k) : vacio(o[k])); o.filtro = n.filtro; delete o.parcial; delete o.hist; return o; };
+/* El último Excel reemplaza al anterior por completo (Rodrigo, 31-12-2026: "que la nueva carga sea la última versión y no dejes tomada la carga anterior").
+   Nada de una carga pasada se arrastra, tampoco lo que este Excel no trae: al PF-1034 le quedaba un TOTAL de 36 que en Dalux ya decía 48.
+   Solo siguen las marcas de "lo revisé" y las medidas propias (mensura y guía adjunta, x_), que no salen de Dalux */
+const une = (v, n, trae = new Set(), dif = []) => {
+  if (!v) return n; const o = { ...n, ok: v.ok || {} }; if (v.creado) o.creado = v.creado;
+  for (const k in v) if (k.startsWith('x_') && vacio(o[k]) && !vacio(v[k])) o[k] = v[k];
+  const fl = p => (p.paradas || []).map(x => `${x.n} en ${x.pk}`).join(', '), ig = (a, b) => vacio(a) && vacio(b) || norm(a ?? '') === norm(b ?? '') || (mm(a) != null && mm(a) === mm(b));
+  for (const k of trae) if (!['punto', 'estado', 'nivel', 'creada', 'av'].includes(k) && !raro.get(n)?.has(k)) { const a = k === 'paradas' ? fl(v) : v[k], b = k === 'paradas' ? fl(n) : n[k]; if (!ig(a, b)) dif.push([k, vacio(a) ? '' : a, vacio(b) ? '' : b]); }
+  return o;
+};
 
 // ---------- revisión del lote ----------
 let ult = [], ver = '', tope = 200, rango = null;
@@ -157,7 +156,7 @@ function pinta() {
   const dentro = new Set(E.map(p => nPF(p.pf))), HT = historia(PF.todos()), ce = E.filter(cerrado); E = E.filter(p => !cerrado(p));
   const HV = HT.filter(h => h.ps.every(cerrado) && h.ps.some(p => dentro.has(nPF(p.pf))) && !vistosB[claveH(h)]), nv = Object.keys(vistosB).length;
   const X = ult = revisarLote(E, HT.filter(h => !h.ps.every(cerrado))), n = k => X.filter(x => x.c === k).length; if (ver && !n(ver)) ver = '';
-  tit(n('o') ? pl(n('o'), 'PF por corregir', 'PF por corregir') : n('v') ? `Nada por corregir, ${pl(n('v'), 'por decidir', 'por decidir')}` : X.length ? 'Sin errores' : 'Todos completados', `${ce.length ? `${pl(X.length, 'PF en curso', 'PF en curso')} y ${pl(ce.length, 'completado', 'completados')}` : pl(X.length, 'protocolo revisado', 'protocolos revisados')}${arch && E !== T ? ` del archivo ${info.nombre}, cargado el ${info.cuando}` : ''}.`);
+  tit(n('o') ? pl(n('o'), 'PF por corregir', 'PF por corregir') : n('v') ? `Nada por corregir, ${pl(n('v'), 'por decidir', 'por decidir')}` : X.length ? 'Sin errores' : 'Todos completados', `${ce.length ? `${pl(X.length, 'PF en curso', 'PF en curso')} y ${pl(ce.length, 'completado', 'completados')}` : pl(X.length, 'protocolo revisado', 'protocolos revisados')}${arch && E !== T ? ` del ${info.exp ? `Excel que ${info.de ? esc(info.de) + ' bajó' : 'se bajó'} de Dalux el ${cuandoB(info.exp)}` : `archivo ${info.nombre}, cargado el ${info.cuando}`}` : ''}.`);
   const V = X.filter(x => !ver || x.c === ver).sort((x, y) => 'ovik'.indexOf(x.c) - 'ovik'.indexOf(y.c)), li = A => A.map(y => `<li><b>${esc(y.t)}.</b> ${esc(y.d)}</li>`).join('');
   const nd = new Map(); X.forEach(x => (x.p.sin || []).forEach(k => nd.set(k, (nd.get(k) || 0) + 1))); const fal = PIDE.filter(([k]) => nd.has(k)), rut = {}; X.forEach(x => new Set(x.r.R.filter(y => y.s === 'ver' && y.rut).map(y => y.t)).forEach(t => rut[t] = (rut[t] || 0) + 1));
   const no = []; if (a && b && b - a < 2000 && !lab) { const S = new Set(X.map(x => +nPF(x.p.pf))); for (let i = a; i <= b; i++) if (!S.has(i)) { const u = no.at(-1); u && u[1] === i - 1 ? u[1] = i : no.push([i, i]); } }
@@ -180,9 +179,14 @@ $('loR').addEventListener('click', e => { const b = e.target.closest('button'); 
 $('loC').onclick = () => { const j = A => A.map(x => `${x.t}: ${x.d}`).join(' / '); PF.copia([['PF', 'Labor', 'Fecha', 'Creado', 'Punto de retención', 'PK inicial', 'PK final', 'Resultado', 'Corregir', 'Decidir', 'Por completar'], ...ult.filter(x => !ver || x.c === ver).map(x => [nPF(x.p.pf), x.p.labor, x.p.fecha, x.p.creada, x.p.punto, x.p.pkIni, x.p.pkFin, EST[x.c][0], j(x.o), j(x.v), x.i.map(y => y.t).join(', ')])].map(f => f.map(x => String(x ?? '').replace(/[\t\n]/g, ' ')).join('\t')).join('\n'), 'Resultado copiado. Abre Excel y pégalo.'); };
 
 // ---------- carga ----------
-let H = [], hi = 0, fi = 0, mapa = [], mem = null, archivo = ''; const est = m => $('loE').textContent = m;
+// Dalux escribe arriba quién bajó el Excel y cuándo: "31 dic. 2026, 05:38"
+const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+function bajada(F, i) { for (let r = 0; r < Math.min(i, 12); r++) for (const c of F[r]) { const m = /^(\d{1,2}) ([a-z]{3})[a-z]*\.? (\d{4}),? (\d{1,2}):(\d\d)/i.exec(String(c).trim()), k = m ? MES.indexOf(m[2].toLowerCase()) : -1; if (k >= 0) return { exp: `${m[3]}-${String(k + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}T${m[4].padStart(2, '0')}:${m[5]}`, de: r >= 2 ? String(F[r - 2].find(x => x !== '') || '') : '' }; } return {}; }
+const cuandoB = e => `${e.slice(8, 10)}-${e.slice(5, 7)}-${e.slice(0, 4)} a las ${e.slice(11)}`;
+let H = [], hi = 0, fi = 0, mapa = [], mem = null, archivo = '', igual = false; const est = m => $('loE').textContent = m;
 async function lee(f, tx) {
-  est('Leyendo el archivo…'); $('loM').innerHTML = ''; archivo = f ? f.name : 'pegado';
+  if (window.versionVieja && await window.versionVieja()) return est('Esta página quedó con una versión anterior. Se está actualizando: en unos segundos vuelve a elegir el Excel.');
+  igual = false; est('Leyendo el archivo…'); $('loM').innerHTML = ''; archivo = f ? f.name : 'pegado';
   try { if (f) { const b = await f.arrayBuffer(); H = new Uint8Array(b)[0] === 0x50 ? await filasExcel(b) : [{ nombre: f.name, F: filasTexto(texto(b)) }]; } else H = [{ nombre: 'Pegado', F: filasTexto(tx) }]; } catch { return est('No pude abrir ese archivo. Tiene que ser el Excel que descargas de Dalux.'); }
   H = H.filter(h => h.F.length > 1); if (!H.length) return est('El archivo no trae protocolos.');
   mem ||= (await PF.ajuste.lee('columnas'))?.mapa || {};
@@ -209,20 +213,24 @@ function columnasUI(abre) {
   <div class="fila"><button class="p" id="loG">Revisar con estas columnas</button></div></div></details>`;
 }
 $('loM').addEventListener('change', e => { const q = e.target; if (q.id === 'loH') { hi = +q.value; elige(); columnasUI(true); } else if (q.id === 'loFi') { const n = +q.value - 1; if (H[hi].F[n]) { fi = n; mapear(); columnasUI(true); } } else if (q.dataset.j) { const j = +q.dataset.j; mapa[j] = q.value; mem[norm(H[hi].F[fi][j])] = q.value; } });
-$('loM').addEventListener('click', e => { if (e.target.id === 'loG') { H[hi].F[fi].forEach((h, j) => { if (/GUIA|RECEP/.test(norm(h))) mem[norm(h)] = mapa[j]; }); PF.ajuste.pon('columnas', { mapa: mem }); cargar(); } });
+$('loM').addEventListener('click', e => { if (e.target.id === 'loF') { igual = true; $('loM').innerHTML = ''; cargar(); } if (e.target.id === 'loG') { H[hi].F[fi].forEach((h, j) => { if (/GUIA|RECEP/.test(norm(h))) mem[norm(h)] = mapa[j]; }); PF.ajuste.pon('columnas', { mapa: mem }); cargar(); } });
 async function cargar() {
   if (!PF.listo()) { est('Esperando tus datos guardados…'); for (let i = 0; i < 50 && !PF.listo(); i++) await new Promise(r => setTimeout(r, 400)); if (!PF.listo()) return est('No se pudieron abrir tus datos guardados. Vuelve a abrir la página.'); }
   const k = mapa.filter(Boolean), dup = k.find((x, i) => x !== 'plano' && x !== 'm_inst' && k.indexOf(x) !== i); if (dup) return est(`Dos columnas apuntan a "${OPC.find(o => o[0] === dup)[1]}". Deja una.`);
   if (!k.includes('pf') || !k.includes('labor')) return est('Indica qué columnas traen el N° de PF y la labor.');
-  const { pfs, av, trae } = armar(H[hi].F, fi, mapa), quit = []; if (!pfs.length) return est('No encontré números de PF en esa columna.');
-  const V = Object.fromEntries(PF.todos().map(p => [nPF(p.pf), p])), J = pfs.map(p => { const f = [], o = une(V[p.pf], p, trae, f); if (f.length) quit.push([p.pf, f, enInspector(o) || enFirma(o)]); return o; }), nv = pfs.filter(p => !V[p.pf]).length, dentro = new Set(J.map(p => p.pf));
+  const { pfs, av, trae } = armar(H[hi].F, fi, mapa), quit = [], B = bajada(H[hi].F, fi); if (!pfs.length) return est('No encontré números de PF en esa columna.');
+  // un Excel bajado antes que el último cargado traería de vuelta lo que ya se corrigió
+  const u0 = B.exp && !igual ? await PF.ajuste.lee('ultimo') : null;
+  if (u0?.exp && B.exp < u0.exp) { est(`Este Excel es más antiguo. Se bajó de Dalux el ${cuandoB(B.exp)} y el último cargado es del ${cuandoB(u0.exp)}${u0.de ? `, de ${u0.de}` : ''}. No se cargó, para no traer de vuelta lo ya corregido.`); $('loM').innerHTML = '<div class="fila"><button id="loF">Cargarlo igual</button></div>'; return; }
+  est('Comparando con lo guardado…'); try { await PF.relee(); } catch { return est('No se pudo leer lo guardado. Revisa la conexión y vuelve a elegir el archivo.'); }
+  const V = Object.fromEntries(PF.todos().map(p => [nPF(p.pf), p])), J = pfs.map(p => { const f = [], v = V[p.pf], o = une(v, p, trae, f); if (f.length && !cerrado(o)) quit.push([p.pf, f]); return o; }), nv = pfs.filter(p => !V[p.pf]).length, dentro = new Set(J.map(p => p.pf));
   direccion([...PF.todos().filter(p => !dentro.has(nPF(p.pf))).map(p => ({ ...p })), ...J]);
   const mal = await PF.guardaLote(J, n => est(`Guardando… ${n}`)), d = new Date();
-  info = { nombre: archivo, cuando: `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`, pfs: J.map(p => p.pf) }; LSg.set('ultimoArchivo', info); PF.ajuste.pon('ultimo', info);
-  $('loA').value = $('loB').value = $('loLab').value = $('loT').value = ''; ver = ''; tope = 200; columnasUI(false);
-  // lo que se borró en Dalux desde la última carga: se muestra para que se vea que el cambio llegó
-  const nom = k => k === 'paradas' ? 'Filas de pernos' : CK[k]?.[1] ? (/^r_/.test(k) ? CK[k][1] + ' sobre roca' : /^s_/.test(k) ? CK[k][1] + ' sobre malla' : CK[k][1]) : EXTRA.find(x => x[0] === k)?.[1] || k, Q = quit.map(([n, f, viv]) => [n, f.filter(([k]) => k !== 'punto'), viv]).filter(x => x[1].length).sort((a, b) => b[2] - a[2] || b[0] - a[0]);
-  if (Q.length) $('loM').innerHTML += `<details open><summary>Datos que ya no están en Dalux (${Q.length} PF)</summary><ul class="okl">${Q.slice(0, 60).map(([n, f]) => `<li><b>PF-${esc(n)}</b> ${f.map(([k, x]) => `${esc(nom(k))}: decía ${esc(x)}`).join('; ')}.</li>`).join('')}</ul>${Q.length > 60 ? `<p class="nota">Se muestran 60.</p>` : ''}</details>`;
+  info = { nombre: archivo, cuando: `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`, pfs: J.map(p => p.pf), ...B }; LSg.set('ultimoArchivo', info); PF.ajuste.pon('ultimo', info);
+  PF.refresca(); $('loA').value = $('loB').value = $('loLab').value = $('loT').value = ''; ver = ''; tope = 200; columnasUI(false);
+  // qué cambió en los PF en curso, para que se vea que la corrección llegó
+  const nom = k => k === 'paradas' ? 'Filas de pernos' : CK[k]?.[1] ? (/^r_/.test(k) ? CK[k][1] + ' sobre roca' : /^s_/.test(k) ? CK[k][1] + ' sobre malla' : CK[k][1]) : k, Q = quit.sort((a, b) => b[0] - a[0]);
+  if (Q.length) $('loM').innerHTML += `<details${Q.length <= 15 ? ' open' : ''}><summary>Qué cambió desde la carga anterior (${Q.length} PF)</summary><ul class="okl">${Q.slice(0, 100).map(([n, f]) => `<li><b>PF-${esc(n)}</b> ${f.map(([k, a, b]) => esc(nom(k)) + ': ' + (a === '' ? `ahora ${esc(b)}` : b === '' ? `decía ${esc(a)} y en Dalux está en blanco` : `de ${esc(a)} a ${esc(b)}`)).join('; ')}.</li>`).join('')}</ul></details>`;
   if (av.length) $('loM').innerHTML += `<details open><summary>Avisos del archivo (${av.length})</summary><ul class="okl">${av.slice(0, 100).map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`;
   est(`Listo: ${pl(J.length - mal.length, 'protocolo', 'protocolos')}, ${nv} nuevos y ${J.length - nv} actualizados.` + (mal.length ? ` No se guardaron: ${mal.length > 20 ? mal.length + ' PF' : mal.map(p => p.pf).join(', ')}. Vuelve a elegir el archivo.` : '')); pinta();
 }

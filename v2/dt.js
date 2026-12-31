@@ -220,6 +220,7 @@ function tarjeta() {
   else if (S.sel && S.sel.p) { const p = PFS.find(z => z[0] === S.sel.p); h = `${X}<h3 class="n">PF-${esc(p[0])}</h3><p>${esc(p[1])}, PK ${fijo(p[4])} a ${fijo(p[5])}</p><p style="color:${PFE[p[3]][1]};font-weight:600">${PFE[p[3]][0]}</p>`; }
   else if (S.sec && S.lab && S.t === 'pla') { const L = deLab(S.lab); h = `${X}<h3 class="n">${esc(S.lab)}</h3>${cuadros(L)}<button class="bn" style="margin-top:8px;width:100%" data-a="t" data-v="lab">Ver la lista de DT</button>`; }
   t.innerHTML = h; t.hidden = !h; $('ley').hidden = !!h || !!S.sec || S.t === 'plano' || !GEO[S.niv];
+  const fd = $('fdwg'); fd.hidden = !!h || S.t === 'plano' || !GEO[S.niv] || PLANOS.conDibujo(S.niv); fd.innerHTML = fd.hidden ? '' : `Falta el DWG de ${esc(NIV.find(z => z[0] === S.niv)[1])}<b>Cargar</b>`;
 }
 
 /* ---------- panel ---------- */
