@@ -6,8 +6,10 @@
    para usarlos sin señal. Los usan el Inicio (PF) y la sección DT.
    Este repositorio es público: aquí no va ningún plano.
 
-   Un plano: o origen en metros, q esquina, w y h tamaño, b p z m dibujo,
-   t rótulos, e eje de cada labor [[PK, x, y]], a tronaduras, s subsistema.
+   Un plano: o origen en metros, q esquina, w y h tamaño, t rótulos, e eje de
+   cada labor [[PK, x, y]], a tronaduras, s subsistema y g el dibujo del DWG:
+   o su esquina, v su tamaño, d trazos por estilo (k tipo, c color, w ancho en
+   metros, s camino en decímetros) y x textos.
    ====================================================================== */
 const PLANOS = (() => {
   const P = {}, K = () => 'planos|' + SB.ses.uid, limpia = t => String(t == null ? '' : t).replace(/Ã±O/g, 'ÑO').replace(/Ã[±‘]/g, 'Ñ').replace(/([EÉ])eacute;/g, 'É').replace(/eacute;/g, 'É').replace(/\s+/g, ' ').trim();
@@ -23,7 +25,7 @@ const PLANOS = (() => {
     /* labor nueva: mismo nombre escrito con otros signos */
     const j = u.replace(/ /g, ''); return Object.keys(ejes).find(l => llano(l).replace(/ /g, '') === j) || ''; }
   /* los rótulos parten en PK 1: el eje se lleva hasta el PK 0 */
-  const alista = g => { for (const l in g.e) { const e = g.e[l], a = e[0], b = e[1]; if (b && a[0] > 0 && a[0] <= 1) { const t = -a[0] / (b[0] - a[0]); e.unshift([0, a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])]); } } ['b', 'p', 'z', 'm', 't'].forEach(k => { g[k] = g[k] || []; }); g.a = g.a || {}; g.s = g.s || {}; g.q = g.q || [0, 0]; return g; };
+  const alista = g => { for (const l in g.e) { const e = g.e[l], a = e[0], b = e[1]; if (b && a[0] > 0 && a[0] <= 1) { const t = -a[0] / (b[0] - a[0]); e.unshift([0, a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])]); } } g.t = g.t || []; g.a = g.a || {}; g.s = g.s || {}; g.q = g.q || [0, 0]; return g; };
   const urls = {}; const pon = (n, x) => { P[n] = x; if (urls[n]) { URL.revokeObjectURL(urls[n]); delete urls[n]; } };
   async function guardado() { const c = (await CAJA.get(K())) || {}; Object.keys(c).forEach(n => pon(n, { ...c[n], geo: alista(c[n].geo) })); return Object.keys(c).length; }
   const guarda = () => CAJA.set(K(), P);
@@ -37,7 +39,7 @@ const PLANOS = (() => {
 
   function pto(e, pk) { let a = e[0], b = e[1] || e[0]; for (let i = 0; i < e.length - 1; i++) { a = e[i]; b = e[i + 1]; if (pk <= b[0]) break; } const t = b[0] === a[0] ? 0 : (pk - a[0]) / (b[0] - a[0]); return [a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])]; }
   const medio = (g, l) => { const e = g.e[l], v = (g.a[l] || []).map(x => x[0]), a = v.length ? Math.min(...v) : e[0][0], b = v.length ? Math.max(...v) : e[e.length - 1][0]; return Math.min((a + b) / 2, e[e.length - 1][0]); };
-  const conDibujo = n => !!(P[n] && P[n].geo.b.length + P[n].geo.p.length + P[n].geo.z.length);
+  const conDibujo = n => !!(P[n] && P[n].geo.g);
   /* tamaño y posición en % para el Inicio, que pone los puntos sobre una imagen */
   const forma = n => { const g = P[n].geo; return { x: g.q[0], y: g.q[1], w: g.w - g.q[0], h: g.h - g.q[1] }; };
   const pct = (n, p) => { const f = forma(n); return { n, x: (p[0] - f.x) / f.w * 100, y: (p[1] - f.y) / f.h * 100 }; };
@@ -46,8 +48,13 @@ const PLANOS = (() => {
   const aMetros = (n, x, y) => { const f = forma(n), g = P[n].geo; return [Math.round((g.o[0] + f.x + x / 100 * f.w) * 10) / 10, Math.round((g.o[1] - f.y - y / 100 * f.h) * 10) / 10]; };
   const deMetros = (n, m) => pct(n, [m[0] - P[n].geo.o[0], P[n].geo.o[1] - m[1]]);
   const X = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
-  function imagen(n) { if (!conDibujo(n)) return ''; if (urls[n]) return urls[n]; const g = P[n].geo, f = forma(n), d = L => L.map(l => 'M' + l.map(p => p.join(' ')).join('L')).join('');
-    const s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f.x} ${f.y} ${f.w} ${f.h}" width="${Math.round(f.w * 2)}" height="${Math.round(f.h * 2)}" fill="none" stroke-linejoin="round"><path d="${d(g.m)}" stroke="#8fa6d0" stroke-opacity=".2" stroke-width="4.2"/><path d="${d(g.p)}" stroke="#435a8f" stroke-width=".8"/><path d="${d(g.b)}" stroke="#647bb0" stroke-width=".9"/><path d="${d(g.z)}" stroke="#a7bbe0" stroke-width="1"/><g fill="#e3eaf8" stroke="none" font-family="Barlow,Arial,sans-serif" font-size="6.5" font-weight="600">${g.t.map(t => `<text transform="translate(${t[1]} ${t[2]}) rotate(${(-t[3] * 180 / Math.PI).toFixed(1)})">${X(t[0])}</text>`).join('')}</g></svg>`;
+  /* los colores son los del DWG; los oscuros se aclaran para que se distingan sobre el fondo de la app */
+  const tonos = {}; function tono(c) { if (tonos[c]) return tonos[c]; const [r, g, b] = [0, 2, 4].map(i => parseInt(c.substr(i, 2), 16) / 255), M = Math.max(r, g, b), m = Math.min(r, g, b), l = (M + m) / 2, d = M - m; let h = 0; if (d > .02) h = M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return tonos[c] = d > .02 ? `hsl(${Math.round(h * 60)},88%,${Math.round(32 + 52 * l)}%)` : `hsl(220,${l > .9 ? 40 : 16}%,${Math.round(24 + 70 * l)}%)`; }
+  /* ancho en pantalla: las líneas no engordan al acercar y el avance de cada mes se distingue también de lejos */
+  const grueso = (t, k) => t.w >= 1 ? Math.max(t.w, 3.4 / k) : Math.max(t.w, (k < 1.2 ? .75 : k < 4 ? 1 : 1.3) / k);
+  function imagen(n) { if (!conDibujo(n)) return ''; if (urls[n]) return urls[n]; const G = P[n].geo.g, f = forma(n), k = 2;
+    const s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f.x} ${f.y} ${f.w} ${f.h}" width="${Math.round(f.w * k)}" height="${Math.round(f.h * k)}" fill="none" stroke-linejoin="round"><g transform="translate(${G.o[0]} ${G.o[1]}) scale(.1)">${G.d.map(t => { const c = tono(t.c); return t.k === 'f' || t.k === 'h' ? `<path d="${t.s}" fill="${c}"${t.k === 'h' ? ' fill-opacity=".3"' : ''}/>` : `<path d="${t.s}" stroke="${c}" stroke-width="${(t.w >= 1 ? Math.max(t.w, 3.4) : .9) * 10}"${t.k === 'd' ? ' stroke-opacity=".5"' : ''}/>`; }).join('')}</g><g transform="translate(${G.o[0]} ${G.o[1]})" stroke="none" font-family="Barlow,Arial,sans-serif" font-weight="600">${G.x.filter(t => t[4] >= 1).map(t => { const a = t[6] || 7, y = [.8, .35, 0][Math.floor((a - 1) / 3)]; return t[0].split('\n').map((z, i) => `<text transform="translate(${t[1]} ${t[2]}) rotate(${(-t[3] * 180 / Math.PI).toFixed(1)})" y="${((y + i * 1.6) * t[4] * 1.35).toFixed(1)}" font-size="${(t[4] * 1.35).toFixed(1)}" fill="${tono(t[5])}" text-anchor="${['start', 'middle', 'end'][(a - 1) % 3]}">${X(z)}</text>`).join(''); }).join('')}</g></svg>`;
     return urls[n] = URL.createObjectURL(new Blob([s], { type: 'image/svg+xml' })); }
-  return { P, guardado, trae, guarda, sube, vuelve, alista, pto, medio, labor, llano, limpia, conDibujo, forma, lugar, aMetros, deMetros, imagen };
+  return { P, guardado, trae, guarda, sube, vuelve, alista, pto, medio, labor, llano, limpia, conDibujo, forma, lugar, aMetros, deMetros, imagen, tono, grueso };
 })();

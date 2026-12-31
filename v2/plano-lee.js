@@ -10,14 +10,8 @@
    ninguna se propone como labor nueva y una persona le pone nombre.
    ====================================================================== */
 const PlanoLee = (() => {
-  /* por nivel: recuadro base en coordenadas del plano, capas que se dibujan (b contorno, p losa o planta, z avance Züblin) y detalle del trazo */
-  const NIVEL = {
-    H: { box: [3040, 4530, 4062, 4826], cap: { '+ SECCION EXCAVADA': 'p', '+ AS BUILT': 'b', '+ GRADIENTE ZUBLIN': 'z' }, t: .12 },
-    E: { box: [3040, 4280, 3912, 4796], cap: { '+ SECCION EXCAVADA': 'b', '+ AS BUILT': 'b', '+ GRADIENTE ZULIN': 'z', '+ GRADIENTE ZUBLIN': 'z', 'contrato CC110': 'b', '0': 'p' }, t: .12 },
-    I: { box: [3046, 4470, 3700, 4786], cap: { '+ AS BUILT': 'b', 'CC-110': 'b', '+ GRADIENTE ZUBLIN': 'z', '+ GRADIENTE ZULIN': 'z', '0': 'p' }, t: .15, grandes: 'z' },
-    A: { box: [3070, 4335, 3835, 4790], cap: { '+ TEXTOS (LABORES)': 'b', 'MI-ACARREO': 'b', '+ GRADIENTE ZUBLIN': 'z', '0': 'p' }, t: .15, grandes: 'z' },
-    P: { box: [3034, 4530, 4096, 5000], cap: { '+ AS BUILT': 'b', '+ PLANTA': 'p', '+ GRADIENTE ZUBLIN': 'z', '0': 'z' }, t: .3, grandes: 'zp' }
-  };
+  /* por nivel: recuadro con el que abre la vista, en coordenadas del plano. El dibujo llega completo, con sus colores, desde el lector */
+  const NIVEL = { H: { box: [3040, 4530, 4062, 4826] }, E: { box: [3040, 4280, 3912, 4796] }, I: { box: [3046, 4470, 3700, 4786] }, A: { box: [3070, 4335, 3835, 4790] }, P: { box: [3034, 4530, 4096, 5000] } };
   const NOMBRE = [['P', /PRODUCC/], ['H', /HUNDIM/], ['I', /INYECC/], ['E', /EXTRACC/], ['A', /ACARREO/]];
   const llano = t => String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const nivelDe = archivo => { const u = llano(archivo), n = NOMBRE.find(x => x[1].test(u)); return n ? n[0] : ''; };
@@ -49,7 +43,7 @@ const PlanoLee = (() => {
   function alarga(e, P) { const a = e[0][0], b = e[e.length - 1][0], sube = P.filter(p => p[0] > b + .25), baja = P.filter(p => p[0] < a - .25), al = L => aliviana(L.map(p => [p[1], p[2], p[0]]), .18).map(p => [r2(p[2]), r1(p[0]), r1(p[1])]);
     let n = e.slice(); if (sube.length) { const L = [e[e.length - 1], ...sube]; n = n.concat(al(L).slice(1)); } if (baja.length) { const L = [...baja, e[0]]; n = al(L).slice(0, -1).concat(n); } return n; }
 
-  function arma(ents, nivel, prev) {
+  function arma(ents, nivel, prev, dib) {
     const N = NIVEL[nivel], C = cadenas(ents), T = tronaduras(ents), avisos = [], E = {}, visto = new Set(), sueltas = [];
     if (!N) throw new Error('No reconozco de qué nivel es ese plano.');
     const [ox, oy] = prev && prev.o ? prev.o : [N.box[0], N.box[3]], rel = (x, y) => [x - ox, oy - y];
@@ -73,24 +67,20 @@ const PlanoLee = (() => {
     /* 5) rótulos y dibujo */
     const caja = [N.box[0], N.box[1], N.box[2], N.box[3]]; [...Object.values(E), ...X].forEach(e => e.forEach(p => { const x = p[1] + ox, y = oy - p[2]; if (x < caja[0] - 400 || x > caja[2] + 400 || y < caja[1] - 400 || y > caja[3] + 400) return; caja[0] = Math.min(caja[0], x - 15); caja[1] = Math.min(caja[1], y - 15); caja[2] = Math.max(caja[2], x + 15); caja[3] = Math.max(caja[3], y + 15); }));
     const dentro = (x, y) => x >= caja[0] - 2 && x <= caja[2] + 2 && y >= caja[1] - 2 && y <= caja[3] + 2, R = p => { const q = rel(p[0], p[1]); return [r1(q[0]), r1(q[1])]; };
-    const D = { b: [], p: [], z: [], m: [] }, capas = new Set();
-    ents.forEach(e => { if (e.t !== 'P') return; const k = N.cap[e.l], mes = /^20\d\d-\d\d$/.test(e.l); if (!k && !mes) return; let v = e.v; if (e.c && v.length > 2) v = v.concat([v[0]]);
-      if (k && (N.grandes || '').includes(k) && e.k === 'LW') { const x = v.map(p => p[0]), y = v.map(p => p[1]); if (Math.max(...x) - Math.min(...x) > 30 && Math.max(...y) - Math.min(...y) > 30) return; }
-      v = v.filter(p => dentro(p[0], p[1])); if (v.length < 2) return; if (nivel === 'P' && k === 'z' && v.length < 8 && v.every(p => p[0] > 3255 && p[0] < 3278)) return;
-      let ln = 0; for (let i = 1; i < v.length; i++) ln += dist(v[i], v[i - 1]); if (ln < 1) return; if (mes) { if (v.length <= 6) D.m.push(v.map(R)); return; } capas.add(e.l); D[k].push(aliviana(v, nivel === 'P' && k !== 'b' ? .2 : N.t).map(R)); });
+    /* el dibujo viene desde la esquina de la lámina: aquí se anota dónde queda esa esquina */
+    const g = dib && dib.d.length ? { o: [r2(dib.v[0] - ox), r2(oy - dib.v[3])], v: [r1(dib.v[2] - dib.v[0]), r1(dib.v[3] - dib.v[1])], d: dib.d, x: dib.x } : null; if (!g) avisos.push('No pude leer el dibujo de este plano: quedarían solo los ejes de las labores.');
     const rot = []; ents.forEach(e => { if (e.t !== 'T' || !(/TEXTOS/.test(e.l) || e.l === 'Defpoints' && e.k === 'MTEXT' || nivel === 'P' && e.l === '+ PLANTA')) return; if (!dentro(e.x, e.y)) return; const t = limpia(e.s).replace(/\s{2,}.*/, '').replace(/CALLE /, '').replace(/Ò/g, 'Ó'); if (!t || t.length > 42 || /%|NUEVA LABOR|CONEXION|CAMBIO|PUNTO|^[EN] =|MBN5152|ROTURA|LEVANTAMIENTO|TRONADURA|INICIO TRAB|^M-\d+$|10 %|SEU-ZUBLIN/i.test(t)) return; rot.push([t, ...R([e.x, e.y]), r2(e.r || 0)]); });
-    if (prev && prev.o && (caja[0] !== prev.o[0] || caja[3] !== prev.o[1])) { /* el recuadro creció: el origen no se mueve, solo se avisa cuánto sale por arriba o por la izquierda */ }
 
     /* 6) qué cambió */
     const avanzan = [], quietas = [], faltan = [];
     for (const l in base) { const m = largo(E[l]) - largo(base[l]); if (m > .3) avanzan.push({ l, m: r2(m), a: base[l][base[l].length - 1][0], b: E[l][E[l].length - 1][0] }); else quietas.push(l); if (!visto.has(l) && !av[l]) faltan.push(l); }
     const sirve = t => /[A-Z]/.test(t) && /\d/.test(t) && !/REV|AMPL|SECTOR/i.test(t) || /GALER|RAMPA|ACCESO|TRASVAS|BODEGA|SALA/i.test(t);
     const N2 = X.map((e, i) => { const z = rot.filter(t => sirve(t[0])).map(t => [proyecta(e, t[1], t[2], 4)[0], t[0]]).filter(q => q[0] < 25).sort((p, q) => p[0] - q[0]); const L3 = [...new Set(z.map(q => q[1]))].filter(t => !E[t]).slice(0, 4), f = (av['*' + i] || []).map(q => q[1]).sort(); return { id: '*' + i, e, a: e[0][0], b: e[e.length - 1][0], m: r2(largo(e)), nombres: L3, desde: f[0] || '', hasta: f[f.length - 1] || '' }; }).sort((p, q) => q.m - p.m);
-    if (prev) { const n = g => ['b', 'p', 'z'].reduce((s, k) => s + (g[k] || []).length, 0), antes = n(prev); if (antes && n(D) < antes * .6) avisos.push('Este plano trae mucho menos dibujo que el vigente. Revisa que sea el archivo correcto.'); const k = Object.keys(base).length; if (k > 4 && visto.size < k * .4) avisos.push('Pocas labores calzan con el plano vigente. Puede ser de otro nivel.'); }
+    if (prev) { const n = q => q ? q.d.reduce((s, k) => s + k.n, 0) : 0, antes = n(prev.g); if (antes && n(g) < antes * .6) avisos.push('Este plano trae mucho menos dibujo que el vigente. Revisa que sea el archivo correcto.'); const k = Object.keys(base).length; if (k > 4 && visto.size < k * .4) avisos.push('Pocas labores calzan con el plano vigente. Puede ser de otro nivel.'); }
     const ult = T.map(t => t.f).sort().pop() || '';
     Object.keys(av).forEach(l => av[l].sort((p, q) => p[1] < q[1] ? -1 : p[1] > q[1] ? 1 : p[0] - q[0]));
-    const geo = { n: nivel, o: [ox, oy], q: [r1(caja[0] - ox), r1(oy - caja[3])], w: r1(caja[2] - ox), h: r1(oy - caja[1]), b: D.b, p: D.p, z: D.z, m: D.m, t: rot, e: E, a: av, s: prev ? { ...(prev.s || {}) } : {} };
-    return { geo, cambios: { avanzan: avanzan.sort((p, q) => q.m - p.m), nuevas: N2, quietas: quietas.length, faltan, avisos, ultima: ult, cadenas: C.length, tron: con.length, sinLabor: sobra.length, capas: [...capas] } };
+    const geo = { n: nivel, o: [ox, oy], q: [r1(caja[0] - ox), r1(oy - caja[3])], w: r1(caja[2] - ox), h: r1(oy - caja[1]), g, t: rot, e: E, a: av, s: prev ? { ...(prev.s || {}) } : {} };
+    return { geo, cambios: { avanzan: avanzan.sort((p, q) => q.m - p.m), nuevas: N2, quietas: quietas.length, faltan, avisos, ultima: ult, cadenas: C.length, tron: con.length, sinLabor: sobra.length } };
   }
   /* pone los nombres elegidos; las que se dejan sin nombre no entran */
   function nombra(geo, nuevas, nombres) { const g = { ...geo, e: { ...geo.e }, a: { ...geo.a }, s: { ...geo.s } }; nuevas.forEach(n => { const x = nombres[n.id] || {}, l = String(x.l || '').trim().toUpperCase(), a = g.a[n.id]; delete g.a[n.id]; if (!l) return; if (g.e[l]) { /* es la misma labor con un tramo suelto */ g.e[l] = alarga(g.e[l], n.e); if (a) g.a[l] = (g.a[l] || []).concat(a); } else { g.e[l] = n.e; if (a) g.a[l] = a; } if (x.s) g.s[l] = x.s; }); return g; }
