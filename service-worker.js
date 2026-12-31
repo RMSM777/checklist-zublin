@@ -1,7 +1,7 @@
 // Service Worker - Checklist Züblin GCC-003
 // Cachea las páginas y librerías para que la app abra aunque no haya señal.
 
-const CACHE_NAME = 'qcdigital-v67'; // sube este número cuando publiques cambios importantes
+const CACHE_NAME = 'qcdigital-v68'; // sube este número cuando publiques cambios importantes
 
 // OJO: si un archivo de esta lista no existe con ese nombre exacto (o no
 // hay señal para descargarlo en el momento de instalar), ESE archivo
@@ -47,6 +47,15 @@ const ARCHIVOS_PROPIOS = [
   './v2/controlpf.css',
   './v2/controlpf.js',
   './v2/estilo.css',
+  './dt.html',
+  './v2/dt.css',
+  './v2/dt.js',
+  './v2/dt-datos.js',
+  './v2/dt-pdf.js',
+  './v2/oficiales.js',
+  './v2/plano.js',
+  './v2/plano-lee.js',
+  './logo-zublin.txt',
   './v2/f-inspector.webp',
   './v2/f-sala.webp',
   './v2/f-tunel.webp',

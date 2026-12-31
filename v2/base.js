@@ -54,7 +54,7 @@ const SB = {
   },
   async pide(ruta, o, otra){
     if(!otra && this.ses.vence && Date.now() > this.ses.vence - 60000) await this.refrescar();
-    const r = await pedirRed(SB_URL + '/rest/v1/' + ruta, Object.assign({}, o, { headers:{ apikey:SB_KEY, Authorization:'Bearer ' + this.ses.access, 'Content-Type':'application/json' } }));
+    const r = await pedirRed(SB_URL + '/rest/v1/' + ruta, Object.assign({}, o, { headers: Object.assign({ apikey:SB_KEY, Authorization:'Bearer ' + this.ses.access, 'Content-Type':'application/json' }, o && o.headers) }));
     if(r.status === 401 && !otra){ await this.refrescar(); return this.pide(ruta, o, true); }
     const j = await leerJSON(r);
     if(!r.ok) throw new Error((j && j.message) || 'Error ' + r.status);

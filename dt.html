@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1526">
+<meta name="robots" content="noindex">
+<title>DT, QC Digital</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="v2/dt.css?v=68">
+</head>
+<body data-t="ini">
+<div id="ap">
+  <header class="top osc">
+    <svg width="36" height="36" viewBox="0 0 512 512" aria-hidden="true"><polygon points="256,66 420.5,161 420.5,351 256,446 91.5,351 91.5,161" fill="none" stroke="#f5851f" stroke-width="26"/><path d="M181,260 L231,310 L339,194" fill="none" stroke="#f5851f" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <button class="x" id="atras" data-a="inicio" aria-label="Volver" hidden>‹</button><h1 class="n" id="tit">QC Digital</h1>
+    <button id="senal" data-a="senal" hidden></button>
+    <div class="seg" id="tabs" role="group" aria-label="Plano o labores"></div><div class="seg" id="vis" role="group" aria-label="Vista del Inicio"><button data-a="vista" data-v="pf" aria-pressed="false">PF</button><button data-a="vista" data-v="dt" aria-pressed="true">DT</button></div>
+    <div class="busca"><input type="search" id="bq" data-b="1" aria-label="Buscar un DT o una labor" placeholder="Buscar un DT o una labor" autocomplete="off"><div id="halla" class="pn" hidden></div></div>
+    <div class="yo" id="yo"></div><div class="ava n" id="ava" aria-hidden="true"></div>
+  </header>
+  <nav class="rail pn osc" id="rail" aria-label="Principal"></nav>
+  <section id="mapa" aria-label="Plano del nivel">
+    <div class="capas"><div class="pil" id="nivs"></div><div class="pil cap" id="caps"></div><div class="fils" id="fils" hidden></div></div>
+    <div id="lz" class="osc"><canvas id="cv"></canvas>
+      <div id="sinp" hidden><p>Falta el plano de este nivel. Se carga con el DWG de Topografía.</p><button class="bn" data-a="t" data-v="plano">Cargar plano</button></div>
+      <div id="ley" hidden><span><i style="background:#ff6b62"></i>Atrasado</span><span><i style="background:#ffb82e"></i>En plazo</span><span><i style="background:#4fd68c"></i>Cerrado</span></div>
+      <div id="tar" hidden></div>
+    </div>
+    <button class="bn" id="med" data-a="medir">Nueva caminata</button>
+    <div class="zm osc"><button data-a="z" data-v="1.5" aria-label="Acercar">+</button><button data-a="z" data-v=".66" aria-label="Alejar">−</button><button data-a="solo" id="bsolo" aria-label="Ver solo la planta"></button></div>
+  </section>
+  <div id="lado" class="pn"><main id="panel"></main></div>
+  <div class="pie osc" id="pie"></div>
+  <nav class="nav" id="nav" aria-label="Principal"></nav>
+</div>
+<div id="avi" role="status" hidden></div>
+<script src="v2/base.js?v=68"></script>
+<script src="v2/plano.js?v=68"></script>
+<script src="v2/oficiales.js?v=68"></script>
+<script src="v2/plano-lee.js?v=68"></script>
+<script src="v2/dt-datos.js?v=68"></script>
+<script src="v2/dt-pdf.js?v=68"></script>
+<script src="v2/dt.js?v=68"></script>
+</body>
+</html>

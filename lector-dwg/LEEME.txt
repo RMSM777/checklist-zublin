@@ -1,0 +1,4 @@
+Lector de DWG de QC Digital
+Este directorio es un programa aparte, bajo la licencia GNU GPL v3 (archivo LICENSE).
+- lector.js: escrito para QC Digital.
+- dist/ y wasm/: @mlightcad/libredwg-web 0.10.4, sin cambios. Código fuente: https://github.com/mlightcad/libredwg-web y https://www.gnu.org/software/libredwg/
