@@ -119,6 +119,9 @@ const k1 = k => k == null || k !== k ? k : Math.round(k / 100) * 100, pk1 = v =>
 const numeros = p => { const fr = !!p && (esFrente(p) || cierre(p)); return (p?.paradas || []).map((x, i) => { const e = fr || /FRENTE|TERMINO/.test(norm(x.n)); return { i, n: /^\d+$/.test(String(x.n ?? '').trim()) ? +x.n : null, k: e ? mm(x.pk) : k1(mm(x.pk)), pk: e ? x.pk : pk1(x.pk) }; }); };
 const esFrente = p => p?.tipo === 'Término de labor' || (mm(p?.pkIni) != null && mm(p?.pkIni) === mm(p?.pkFin));
 // Último avance que se cierra como frente: una sola parada escrita FRENTE o TÉRMINO y menos de 1,2 m, donde no cabe otra fila (Rodrigo, 25-12-2026)
+// formas de completar el espesor en dos capas, primera y segunda. Si el plano dice el reparto, vale ese
+const CAPAS2 = { 70000: [[50000, 20000], [40000, 30000]], 75000: [[50000, 25000]] };
+const capasDe = (esp, c2) => c2 != null ? [[esp - c2, c2]] : CAPAS2[esp] || [];
 const cierre = p => { const a = mm(p?.pkIni), b = mm(p?.pkFin); return p?.paradas?.length === 1 && /FRENTE|TERMINO/.test(norm(p.paradas[0].n)) && a != null && b != null && Math.abs(b - a) < PASO; };
 function sentido(p) {
   const L = numeros(p); if (L.length < 2 || esFrente(p) || L.some(x => x.n == null || !(x.k >= 0))) return '';
@@ -291,13 +294,14 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
     // sin sección anotada también se compara, si todas las secciones posibles piden lo mismo
     const Q = fila ? [fila] : cand.filter(r => mm(r.esp) != null), pe = Q.length && Q.every(r => mm(r.esp) === mm(Q[0].esp)) ? { esp: Q[0].esp, capa: Q.every(r => r.capa === Q[0].capa) ? Q[0].capa : '', q: fila ? `la sección ${fila.sec}` : 'el plano' } : null;
     if (p === 's' && pe && !vacio(pf.s_esp)) {
-      // El espesor del plano es el total: primera capa (sobre roca) más segunda (sobre malla). Con una sola capa se compara esa (Rodrigo, 28-12-2026)
+      /* El espesor del plano es el total. Va en una sola capa (70 o 75) o en dos: 50 más 20, 40 más 30 o 50 más 25 (Rodrigo, 28 y 31-12-2026).
+         Una segunda capa del espesor completo no se suma con la primera: sobra una de las dos */
       const x = mm(pf.s_esp), y = pf.r_ap === 'NO' ? null : mm(pf.r_esp), dos = y > 0, tot = dos ? x + y : x, c2 = mm(pe.capa), c1 = c2 == null ? null : mm(pe.esp) - c2, T = 'Espesor según plano', q = v => fmt(v, 0), marca = () => { mal.s_esp = 1; if (dos) mal.r_esp = 1; };
-      const suma = `${q(y)} mm sobre roca más ${q(x)} mm sobre malla suman`;
-      if (!dos && c2 != null && x === c2) ver(e, T, `${q(c2)} mm sobre malla es la segunda capa. Confirma que la primera, de ${q(c1)} mm, esté en shotcrete sobre roca.`);
-      else if (!dos && pf.r_ap === 'SI' && x < mm(pe.esp)) ver(e, T, `Hay ${q(x)} mm sobre malla y falta anotar el espesor de la primera capa. Entre las dos tienen que sumar ${pe.esp} mm.`);
-      else if (dos && c2 != null && tot === mm(pe.esp) && x !== c2) ver(e, T, `${suma} ${q(tot)} mm, que es lo que pide ${pe.q}, pero el plano las reparte en ${q(c1)} sobre roca y ${q(c2)} sobre malla.`);
-      else if (dos && x === mm(pe.esp)) ver(e, T, `${suma} ${q(tot)} mm y ${pe.q} pide ${pe.esp} mm en total. Revisa si los ${q(x)} mm sobre malla son el total y no solo la segunda capa.`);
+      const suma = `${q(y)} mm de primera capa más ${q(x)} mm de segunda dan`, par = capasDe(mm(pe.esp), c2), dice = par.map(([a, b]) => `${q(a)} más ${q(b)}`).join(' o '), pide = `${pe.q[0].toUpperCase() + pe.q.slice(1)} pide ${pe.esp} mm: una sola capa de ${pe.esp}${dice ? `, o dos de ${dice}` : ''}.`;
+      if (!dos && x !== mm(pe.esp) && par.some(([, b]) => b === x)) ver(e, T, `Hay ${q(x)} mm sobre malla, que es una segunda capa, y falta anotar la primera sobre roca. ${pide}`);
+      else if (!dos && pf.r_ap === 'SI' && x < mm(pe.esp)) ver(e, T, `Hay ${q(x)} mm sobre malla y falta anotar el espesor de la primera capa. ${pide}`);
+      else if (dos && c2 != null && tot === mm(pe.esp) && x !== c2) ver(e, T, `Tiene ${q(y)} mm de primera capa y ${q(x)} mm de segunda. Completan los ${pe.esp} mm, pero ${pe.q} las reparte en ${q(c1)} más ${q(c2)}.`);
+      else if (dos && (x === mm(pe.esp) || y === mm(pe.esp))) { const d = `Tiene ${q(y)} mm de primera capa y ${q(x)} mm de segunda. ${pide} Si es una sola, borra la ${x === mm(pe.esp) ? 'primera' : 'segunda'} capa en Dalux. Si son dos, corrige la ${x === mm(pe.esp) ? 'segunda' : 'primera'}.`; if (!fila || duro(fila)) { marca(); obs(e, T, d); } else ver(e, T, d + ' Dato por verificar en el plano.'); }
       else if (!fila) tot === mm(pe.esp) ? ok(e, T, `${dos ? `${suma} ` : 'PF '}${q(tot)} mm, igual que el plano.`) : ver(e, T, `${dos ? `${suma} ` : 'PF '}${q(tot)} mm y el plano pide ${pe.esp} mm en total.`);
       else conPlano(e, 's_esp', T, tot, 'esp', ' mm', dos ? suma : '', marca);
     }
@@ -350,7 +354,9 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
     else ver(4, 'Pernos por parada', `Tiene ${Q} pernos (${d}) y no alcanza para paradas completas de ${N.join(' o ')}.${ns(otras).some(cabe) ? ' Sí calza con otra versión del plano.' : ''}`);
     if (!h1 && h2) ver(4, 'Largo 1 y Largo 2', `Largo 1 ${/APLICA/.test(norm(pf.p_l1)) ? 'dice "No aplica"' : 'está en 0'} y los ${fmt(h2, 0)} helicoidales quedaron en Largo 2. Lo normal es partir por Largo 1.`);
   }
-  if (!P.length) falta('paradas', 4, 'Detalle de pernos', 'Está vacío.' + (cuadra(pf, prev, next, cad)?.E.length ? ` Corresponde ${cuadra(pf, prev, next, cad).E.map(fFila).join('; ')}.` : '') + (tot ? ` Declara un total de ${fmt(tot, 0)}.` : ''));
+  // un avance corto puede quedar entre dos filas: sin pernos, con los dos largos en "no aplica", está completo
+  if (!P.length && noAplica(pf.p_l1) && noAplica(pf.p_l2) && !(t1 > 0) && !(t2 > 0) && !fib && !cuadra(pf, prev, next, cad)?.E.length) na(4, 'Detalle de pernos', 'No lleva pernos: en este avance no cae ninguna fila.');
+  else if (!P.length) falta('paradas', 4, 'Detalle de pernos', 'Está vacío.' + (cuadra(pf, prev, next, cad)?.E.length ? ` Corresponde ${cuadra(pf, prev, next, cad).E.map(fFila).join('; ')}.` : '') + (tot ? ` Declara un total de ${fmt(tot, 0)}.` : ''));
   else {
     let suma = 0, leido = true;
     P.forEach((p, i) => {

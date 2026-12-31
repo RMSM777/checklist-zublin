@@ -48,6 +48,7 @@ function aFecha(v) {
 }
 const opcion = (f, v) => { const n = norm(v); return f[3].find(o => norm(o) === n) || (f[3] === SN ? /^(SI|S|YES|TRUE|VERDADERO|X|1)$/.test(n) ? 'SI' : /^(NO|N|FALSE|FALSO|0)$/.test(n) ? 'NO' : null : f[3].find(o => n && (norm(o).startsWith(n) || n.startsWith(norm(o)) || n.replace(/\W/g, '') === norm(o).replace(/\W/g, '')))) || null; };
 const CK = Object.fromEntries(CAMPOS.map(c => [c.k, c.f]));
+const raro = new WeakMap(), noLeido = (p, k) => { if (!raro.has(p)) raro.set(p, new Set()); raro.get(p).add(k); }; // celdas con algo escrito que no se reconoció: no están en blanco
 function armar(F, i, mapa) { // filas -> PF. Un PF puede ocupar varias filas (una por parada)
   const cols = mapa.map((k, j) => [k, j]).filter(([k]) => k), pfs = new Map(), av = [], hay = new Set(cols.map(([k]) => k)); let p = null, sueltas = 0; const otras = new Map();
   const cp = cols.find(([k]) => k === 'pf')?.[1];
@@ -62,8 +63,8 @@ function armar(F, i, mapa) { // filas -> PF. Un PF puede ocupar varias filas (un
       if (/fecha|creada/.test(k)) v = aFecha(v);
       else if (k === 'av') v = typeof v === 'number' ? deNum(v) : String(v).trim();
       else if (k === 'm_nota') v = String(v).trim();
-      else if (k === 'm_inst') { const o = instala(v); if (!o) { otras.set(String(v).trim(), p.pf); continue; } v = o; }
-      else if (t[2] === 's') { const o = opcion(t, v); if (!o) { av.push(`PF-${p.pf}: no reconocí "${v}" en ${t[1]}.`); continue; } v = o; }
+      else if (k === 'm_inst') { const o = instala(v); if (!o) { otras.set(String(v).trim(), p.pf); noLeido(p, k); continue; } v = o; }
+      else if (t[2] === 's') { const o = opcion(t, v); if (!o) { av.push(`PF-${p.pf}: no reconocí "${v}" en ${t[1]}.`); noLeido(p, k); continue; } v = o; }
       else v = typeof v === 'number' ? deNum(v) : t[2] === 'n' || k === 'p_l2' ? String(v).trim().replace(/\s*(mm|m²|m2|m³|m3|m)$/i, '') : String(v).trim();
       if (vacio(p[k])) p[k] = v; else if (norm(p[k]) !== norm(v)) av.push(`PF-${p.pf}: ${t[1]} aparece como "${p[k]}" y como "${v}".`);
     }
@@ -89,7 +90,10 @@ function armar(F, i, mapa) { // filas -> PF. Un PF puede ocupar varias filas (un
   }
   if (otras.size) av.push(`La columna Instalación de Malla trae notas y no el tipo de instalación: ${[...otras].map(([v, n]) => `PF-${n}, "${v}"`).join('; ')}.`);
   if (sueltas) av.push(`${pl(sueltas, 'fila quedó', 'filas quedaron')} fuera porque no se reconoce su N° de PF.`);
-  return { pfs: [...pfs.values()], av };
+  // columnas en las que manda este archivo, también cuando la celda viene en blanco. Si en un archivo grande una columna viene vacía entera, es que Dalux no la mandó
+  const conDato = k => k === 'paradas' ? X.some(p => p.paradas.length) : X.some(p => !vacio(p[k])), trae = new Set([...hay].filter(k => k !== 'pf' && k !== 'm_nota' && !k.startsWith('q_'))); if (hay.has('q_n') && hay.has('q_pk')) trae.add('paradas');
+  if (X.length >= 50) for (const k of trae) if (!conDato(k)) trae.delete(k);
+  return { pfs: X, av, trae };
 }
 // Dalux no dice hacia dónde avanza la labor: se deduce de cómo empalman sus PF
 function direccion(L) {
@@ -101,7 +105,17 @@ function direccion(L) {
     g.forEach(p => p.dir ||= s < 0 ? 'PK menor' : 'PK mayor'); g.forEach(p => { const c = corrido(p, g); if (c) p.dir = c.pf.dir; });
     for (const q of cadena(g[0].labor, g).C) if (q.de && (q.giro || q.d !== q.sv)) q.p.dir = q.d > 0 ? 'PK mayor' : 'PK menor'; }
 }
-const une = (v, n) => { if (!v) return n; const o = { ...v, ...Object.fromEntries(Object.entries(n).filter(([k, x]) => !vacio(x) && k !== 'paradas' && k !== 'ok' && k !== 'sin' && !(k === 'tipo' && n.sin.includes('tipo')))) }; if (n.paradas.length) o.paradas = n.paradas.map(x => { const w = (v.paradas || []).find(y => String(y.n) === x.n && mm(y.pk) === mm(x.pk)); return w ? { ...x, b: x.b || w.b, o: x.o || w.o } : x; }); o.sin = n.sin.filter(k => k === 'paradas' ? !o.paradas?.length : k === 'p_b' || k === 'p_o' ? !o.paradas?.some(x => !vacio(x[k[2]])) : k === 'tipo' || k === 'dir' ? !v.sin || v.sin.includes(k) : vacio(o[k])); o.filtro = n.filtro; delete o.parcial; delete o.hist; return o; };
+/* Junta el PF guardado con el del Excel nuevo. Lo que la persona anotó a mano y el Excel no trae se conserva.
+   En las columnas que el Excel sí trae manda el Excel, también si la celda viene en blanco: borrar un dato en Dalux es una corrección
+   (Rodrigo, 31-12-2026: al PF-1071 y al 1072 se les quitó la primera capa y la página seguía mostrando la anterior) */
+const une = (v, n, trae = new Set(), fuera = []) => { if (!v) return n; const o = { ...v, ...Object.fromEntries(Object.entries(n).filter(([k, x]) => !vacio(x) && k !== 'paradas' && k !== 'ok' && k !== 'sin' && !(k === 'tipo' && n.sin.includes('tipo') && !v.sin?.includes('tipo')))) };
+  const quita = k => { if (vacio(o[k])) return; fuera.push([k, o[k]]); delete o[k]; };
+  for (const k of trae) if (k !== 'paradas' && vacio(n[k]) && !n.sin.includes(k) && !raro.get(n)?.has(k)) quita(k);
+  // "Aplica" no viene en el Excel: se dedujo de la guía o de los m³ y se va con ellos
+  for (const q of ['r', 's']) if (!trae.has(q + '_ap') && v[q + '_ap'] === 'SI' && vacio(n[q + '_ap']) && trae.has(q + '_guia') && vacio(n[q + '_guia']) && vacio(n[q + '_rec'])) { delete o[q + '_ap']; delete o[q + '_fib']; }
+  if (!trae.has('p_fib') && v.p_fib === 'SI' && vacio(n.p_fib) && trae.has('p_ft')) { delete o.p_fib; delete o.p_fl; }
+  if (trae.has('paradas') && !n.paradas.length && o.paradas?.length) { fuera.push(['paradas', o.paradas.map(x => x.n).join(', ')]); o.paradas = []; }
+  if (n.paradas.length) o.paradas = n.paradas.map(x => { const w = (v.paradas || []).find(y => String(y.n) === x.n && mm(y.pk) === mm(x.pk)); return w ? { ...x, b: x.b || w.b, o: x.o || w.o } : x; }); o.sin = n.sin.filter(k => k === 'paradas' ? !o.paradas?.length : k === 'p_b' || k === 'p_o' ? !o.paradas?.some(x => !vacio(x[k[2]])) : k === 'tipo' || k === 'dir' ? !v.sin || v.sin.includes(k) : vacio(o[k])); o.filtro = n.filtro; delete o.parcial; delete o.hist; return o; };
 
 // ---------- revisión del lote ----------
 let ult = [], ver = '', tope = 200, rango = null;
@@ -200,12 +214,15 @@ async function cargar() {
   if (!PF.listo()) { est('Esperando tus datos guardados…'); for (let i = 0; i < 50 && !PF.listo(); i++) await new Promise(r => setTimeout(r, 400)); if (!PF.listo()) return est('No se pudieron abrir tus datos guardados. Vuelve a abrir la página.'); }
   const k = mapa.filter(Boolean), dup = k.find((x, i) => x !== 'plano' && x !== 'm_inst' && k.indexOf(x) !== i); if (dup) return est(`Dos columnas apuntan a "${OPC.find(o => o[0] === dup)[1]}". Deja una.`);
   if (!k.includes('pf') || !k.includes('labor')) return est('Indica qué columnas traen el N° de PF y la labor.');
-  const { pfs, av } = armar(H[hi].F, fi, mapa); if (!pfs.length) return est('No encontré números de PF en esa columna.');
-  const V = Object.fromEntries(PF.todos().map(p => [nPF(p.pf), p])), J = pfs.map(p => une(V[p.pf], p)), nv = pfs.filter(p => !V[p.pf]).length, dentro = new Set(J.map(p => p.pf));
+  const { pfs, av, trae } = armar(H[hi].F, fi, mapa), quit = []; if (!pfs.length) return est('No encontré números de PF en esa columna.');
+  const V = Object.fromEntries(PF.todos().map(p => [nPF(p.pf), p])), J = pfs.map(p => { const f = [], o = une(V[p.pf], p, trae, f); if (f.length) quit.push([p.pf, f, enInspector(o) || enFirma(o)]); return o; }), nv = pfs.filter(p => !V[p.pf]).length, dentro = new Set(J.map(p => p.pf));
   direccion([...PF.todos().filter(p => !dentro.has(nPF(p.pf))).map(p => ({ ...p })), ...J]);
   const mal = await PF.guardaLote(J, n => est(`Guardando… ${n}`)), d = new Date();
   info = { nombre: archivo, cuando: `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`, pfs: J.map(p => p.pf) }; LSg.set('ultimoArchivo', info); PF.ajuste.pon('ultimo', info);
   $('loA').value = $('loB').value = $('loLab').value = $('loT').value = ''; ver = ''; tope = 200; columnasUI(false);
+  // lo que se borró en Dalux desde la última carga: se muestra para que se vea que el cambio llegó
+  const nom = k => k === 'paradas' ? 'Filas de pernos' : CK[k]?.[1] ? (/^r_/.test(k) ? CK[k][1] + ' sobre roca' : /^s_/.test(k) ? CK[k][1] + ' sobre malla' : CK[k][1]) : EXTRA.find(x => x[0] === k)?.[1] || k, Q = quit.map(([n, f, viv]) => [n, f.filter(([k]) => k !== 'punto'), viv]).filter(x => x[1].length).sort((a, b) => b[2] - a[2] || b[0] - a[0]);
+  if (Q.length) $('loM').innerHTML += `<details open><summary>Datos que ya no están en Dalux (${Q.length} PF)</summary><ul class="okl">${Q.slice(0, 60).map(([n, f]) => `<li><b>PF-${esc(n)}</b> ${f.map(([k, x]) => `${esc(nom(k))}: decía ${esc(x)}`).join('; ')}.</li>`).join('')}</ul>${Q.length > 60 ? `<p class="nota">Se muestran 60.</p>` : ''}</details>`;
   if (av.length) $('loM').innerHTML += `<details open><summary>Avisos del archivo (${av.length})</summary><ul class="okl">${av.slice(0, 100).map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`;
   est(`Listo: ${pl(J.length - mal.length, 'protocolo', 'protocolos')}, ${nv} nuevos y ${J.length - nv} actualizados.` + (mal.length ? ` No se guardaron: ${mal.length > 20 ? mal.length + ' PF' : mal.map(p => p.pf).join(', ')}. Vuelve a elegir el archivo.` : '')); pinta();
 }
