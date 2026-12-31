@@ -2,25 +2,27 @@
    v2/dt-datos.js — datos de la sección DT (31-12-2026)
 
    - Internos: detalles_terminacion y avances_caminata. Se abren y se cierran aquí.
+   - Subsistemas: dt_subsistemas, el listado de SIC3PRO. Se eligen al abrir.
    - Oficiales: dt_oficiales. La base es del mandante: se carga su Excel y aquí solo se cierran.
    - Todo cambio queda primero en el equipo (cola) y sube cuando hay señal.
      Cada envío lleva su identificación: repetirlo no duplica ni gasta números.
    ====================================================================== */
 const DTD = (() => {
-  const VACIO = { dt: [], cam: [], ofi: [], inf: [], carga: null, gente: [], cuenta: null, leido: 0 };
+  const VACIO = { dt: [], cam: [], ofi: [], inf: [], sub: [], carga: null, gente: [], cuenta: null, leido: 0 };
   let B = VACIO, C = []; const KB = () => 'dt|' + SB.ses.uid, KQ = () => 'dtcola|' + SB.ses.uid;
   const nid = () => self.crypto && crypto.randomUUID ? crypto.randomUUID() : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
   async function guardado() { B = (await CAJA.get(KB())) || VACIO; C = (await CAJA.get(KQ())) || []; }
   async function todo(ruta) { const V = []; for (;;) { const j = await SB.pide(`${ruta}&limit=1000&offset=${V.length}`); V.push(...j); if (j.length < 1000) return V; } }
   async function baja() {
-    const [dt, cam, ofi, inf, car, gente, cta] = await Promise.all([
+    const [dt, cam, ofi, inf, car, gente, cta, sub] = await Promise.all([
       todo('detalles_terminacion?select=id,uuid_offline,numero_punch,caminata_id,labor_plano,detalle_labor,ubicacion,codigo_labor,descripcion,estado,fecha_emision,fecha_compromiso_cierre,fecha_real_cierre,resp_cierre,resp_construccion,parada,pk_aprox,originador,area,sistema,subsistema,prioridad,disciplina,contrato,cantidad_pernos&order=id.asc'),
       todo('avances_caminata?select=id,uuid_offline,codigo_caminata,fecha,frente,detalle_labor,labor_plano,codigo_labor,subsistema,pk_inicio,pk_termino,iniciales_inspector&order=id.asc'),
-      todo('dt_oficiales?select=id,numero_punch,ubicacion,labor_plano,descripcion,estado,estado_excel,fecha_emision,fecha_compromiso_cierre,fecha_real_cierre,resp_cierre,cierre_id&order=id.asc'),
+      todo('dt_oficiales?select=id,numero_punch,ubicacion,labor_plano,codigo_labor,descripcion,estado,estado_excel,fecha_emision,fecha_compromiso_cierre,fecha_real_cierre,resp_cierre,cierre_id&order=id.asc'),
       SB.pide('dt_cierres?select=id,correlativo,clave,fecha,labor,inspector,mandante,punches,storage_path,iniciales&order=id.desc&limit=200'),
       SB.pide('dt_cargas?select=archivo,reporte,total,creado_en,iniciales&order=id.desc&limit=1'),
-      SB.pide('usuarios_contrato?select=iniciales,nombre&order=iniciales.asc'), SB.pide('v_mi_contrato?select=*&limit=1')]);
-    B = { dt, cam, ofi, inf, carga: car[0] || null, gente, cuenta: cta[0] || null, leido: Date.now() }; await CAJA.set(KB(), B);
+      SB.pide('usuarios_contrato?select=iniciales,nombre&order=iniciales.asc'), SB.pide('v_mi_contrato?select=*&limit=1'),
+      SB.pide('dt_subsistemas?select=codigo,nombre,subsistema,sistema,area,labores&order=codigo.asc')]);
+    B = { dt, cam, ofi, inf, sub, carga: car[0] || null, gente, cuenta: cta[0] || null, leido: Date.now() }; await CAJA.set(KB(), B);
   }
   /* ---------- cola ---------- */
   const anota = async op => { op.id = nid(); op.creado = Date.now(); C.push(op); if (!(await CAJA.set(KQ(), C))) { C.pop(); throw new Error('El equipo no tiene espacio para guardar. Libera espacio y reintenta.'); } };
