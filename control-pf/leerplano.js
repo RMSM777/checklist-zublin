@@ -63,5 +63,5 @@ const LP = (() => {
     for (let i = I.length - 1; i > 0; i--) if (ok(I[i]) && ok(I[i - 1]) && I[i][4] - I[i - 1][4] < 12) return [I[i - 1], I[i]];
     return [];
   }
-  return { leer, secciones, lineas, sin };
+  return { leer, secciones, lineas, sin, pdfjs };
 })();

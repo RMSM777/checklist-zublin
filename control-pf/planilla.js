@@ -398,6 +398,26 @@ async function descarta(K, si) {
   clearTimeout(tU); tU = setTimeout(() => $('plaU').querySelector('[data-des]') && ($('plaU').innerHTML = ''), 20000);
   cola = cola.then(async () => { const s = await lee(); K.forEach(k => si ? s.add(k) : s.delete(k)); await PF.ajuste.pon('planillaVistos', { k: [...s] }); const r = await lee(); if (K.some(k => r.has(k) !== si)) throw 0; }).catch(() => est('<div class="it obs">No se pudo guardar este cambio. Revisa tu conexión y vuelve a hacerlo.</div>'));
 }
+// ---------- monografías como base de comparación ----------
+// Guarda, de cada planilla de control, lo que anota para los PF que Dalux todavía no completa. La revisión lo compara con cada Excel nuevo (contraMono, en nucleo.js)
+const monoId = f => norm(f).replace(/\.XLS[XM]$/, '').replace(/\(\d+\)/g, '').replace(/^[\d.\-_ ]+/, '').replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
+function resumeMono(L, id) {
+  const hechos = new Set(PF.todos().filter(cerrado).map(p => nPF(p.pf))), hay = new Set(PF.todos().map(p => nPF(p.pf))), O = {}; let n = 0;
+  for (const h of L.H) for (const b of h.B) { if (!b.n || !(esPF(b.fol) || b.ns.length === 1 && +b.n > 400 && hay.has(b.n))) continue; n++; /* los folios de papel son números bajos */ if (hechos.has(b.n)) continue;
+    const l = {}; let f = 0, t = 0; for (const p of b.P) for (const x of Object.values(p.b)) { const q = h.k.cta.find(q => q.x === x); t++; if (q?.fib) f++; else if (q?.l) l[q.l] = (l[q.l] || 0) + 1; }
+    const tx = v => v == null ? '' : String(v).trim(), nu = v => typeof v === 'number' || typeof v === 'string' && !na0(v) ? num(v) : null, ok = v => v === v ? v : null;
+    O[b.n] = { id, h: h.nombre, r: b.r1, a: ok(nu(b.pki)), z: ok(nu(b.pkf)), P: b.P.filter(p => typeof p.n === 'number').map(p => [p.n, ok(num(p.pk))]), l, f, t, m2: ok(nu(b.malla)), gs: tx(b.gs), ms: ok(nu(b.ms)), es: ok(nu(b.es)), g2: tx(b.g2), mc: ok(nu(b.m2)), e2: ok(nu(b.e2)) }; }
+  return { O, n };
+}
+async function guardaMono(R) { // R: [[archivo, L]]
+  const d = new Date(), m = { F: { ...PF.mono()?.F }, L: { ...PF.mono()?.L } }, cu = `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+  for (const [f, L] of R) { const id = monoId(f), { O, n } = resumeMono(L, id); for (const k in m.L) if (m.L[k].id === id) delete m.L[k]; Object.assign(m.L, O); m.F[id] = { nombre: f, cuando: cu, n }; }
+  await PF.ponMono(m); return m;
+}
+window.MONO = { async carga(files, di) {
+  const R = [], mal = []; for (const f of files) { di(`Leyendo ${f.name}…`); await new Promise(r => setTimeout(r, 20)); try { R.push([f.name, await abrir(await f.arrayBuffer(), f.name)]); } catch { mal.push(f.name); } }
+  if (R.length) await guardaMono(R); return { bien: R.length, mal };
+} };
 let cola = Promise.resolve(), tU;
 async function carga(f) {
   const est = m => $('plaE').textContent = m; est('Leyendo la planilla…'); $('plaU').innerHTML = '';
@@ -405,6 +425,7 @@ async function carga(f) {
   catch (e) { L = null; pinta(); return est('No se pudo leer. Debe ser un .xlsx o .xlsm con una hoja por labor, y las columnas FOLIO, PARADA y PK en el encabezado.'); }
   for (let i = 0; i < 50 && !PF.listo(); i++) await new Promise(r => setTimeout(r, 400));
   V = await lee(); hoja = ''; tope = 30; H = auditar(L, PF.tabla()); pinta();
+  guardaMono([[f.name, L]]).then(() => window.pintaLote?.()).catch(() => {});
   est(`${nomArch}: ${pl(L.H.length, 'labor', 'labores')} y ${L.H.reduce((s, h) => s + h.B.length, 0)} protocolos.`);
 }
 const cambios = q => { // muestra agrupada, sin las fórmulas de conteo

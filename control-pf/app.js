@@ -328,7 +328,7 @@ $('nvB').onclick = async () => {
   if (malo) return est(malo);
   const T = clon(tabla); tabla.splice(tabla.indexOf(suyas[0]), 0, ...nuevas); $('plFecha').value = tFecha;
   if (!await guardaTabla()) { tabla = T; return est('No se pudo guardar. Intenta otra vez.'); }
-  const toca = lista.filter(p => !p.parcial && fechaRige(p) >= fecha(f0) && candidatas(p, tabla).some(r => nuevas.includes(r))).length;
+  const toca = lista.filter(p => !p.parcial && fechaRige(p) >= fecha(f0) && candidatas(p, tabla).some(r => nuevas.some(n => n === r || r.cam && n.plano === r.plano && nSec(n.sec) === nSec(r.sec)))).length;
   $('nvN').value = $('nvF').value = $('nvC').value = $('nvP').value = ''; nvPinta(); filtro = b; planos();
   est(`Guardada. La versión ${n} rige desde el ${f0}. ${toca ? `Ya se usa en ${toca} PF cargados.` : 'Ningún PF cargado tiene fecha desde ese día.'} Si trae una labor nueva, agrégala más abajo.`); $('nlP').value = b; nlPinta(1);
 };
@@ -398,7 +398,13 @@ async function guardaLote(J, avance = () => {}) {
 const ajuste = { async lee(k) { try { if (db) { const s = await db.doc('config/' + k).get(); return s.exists ? s.data() : null; } } catch {} return LS.get(k); }, async pon(k, v) { LS.set(k, v); try { if (db) await db.doc('config/' + k).set(v); } catch {} } };
 // después de cargar un Excel, la vista "Un PF" muestra lo que trae el Excel y no el borrador anterior
 // antes de cargar un Excel se lee la base de nuevo: esta página pudo quedar abierta mientras otra persona cargaba
-const relee = async () => { if (!db) return; const q = await db.collection('pfs').get(), H = await leeHist(), L = q.docs.map(d => ({ paradas: [], ...clon(d.data()) })), ya = new Set(L.map(p => nPF(p.pf))); lista = [...L, ...H.filter(p => !ya.has(nPF(p.pf)))]; };
+const relee = async () => { if (!db) return; const q = await db.collection('pfs').get(), H = await leeHist(), L = q.docs.map(d => ({ paradas: [], ...clon(d.data()) })), ya = new Set(L.map(p => nPF(p.pf))); lista = [...L, ...H.filter(p => !ya.has(nPF(p.pf)))].filter(p => !p.borrado); };
+// PF que Dalux ya no trae: quedan guardados con la marca "borrado", fuera de la lista. Si vuelven a venir en un Excel, la marca se pierde sola
+const borrados = async (L, exp) => { const mal = await guardaVarios(L.map(p => ({ ...p, borrado: exp, _x: 1 }))), no = new Set(mal.map(p => nPF(p.pf))), S = new Set(L.map(p => nPF(p.pf))); lista = lista.filter(p => !S.has(nPF(p.pf)) || no.has(nPF(p.pf)) && !p.borrado); return mal; };
+let cambios = { D: {} }; // SCT y SDI
+async function guardaCambios(D) { const a = cambios, n = { D }; try { if (db) await db.doc('config/cambios').set(n); else LS.set('cambios', n); cambios = clon(n); ponCambios(cambios); return true; } catch (e) { cambios = a; ponCambios(a); if (e.choque) avisa(e.message); return false; } }
+let mono = null; // lo que anotan las monografías de los PF en curso
+const ponMono = async m => { if (db) await db.doc('config/mono').set(m); else LS.set('mono', m); mono = m; };
 const refresca = () => { const de = p => p && nPF(p.pf) ? porId(idDe(p)) : null, c = de(cur); if (c) { cur = clon(c); prev = clon(buscarPrev(cur, lista)); next = clon(corrido(cur, lista)?.next || null); tocado = false; } else if (de(prev)) prev = clon(de(prev)); selectores(); hoja(); evalua(); segunda(); borrador(); };
 const abrirPF = id => { const p = porId(id); if (!p) return; pon(clon(p)); tocado = false; location.hash = 'revisar'; scrollTo(0, 0); };
 // ---------- una labor completa ----------
@@ -452,9 +458,9 @@ $('s-labor').addEventListener('click', e => { const b = e.target.closest('button
 async function guardaPlano(nuevas, salen, base) {
   const T = clon(tabla), i = tabla.findIndex(r => r.plano && planoBase(r.plano) === base), k = salen.map(r => tabla.indexOf(r)).filter(x => x >= 0); tabla = tabla.filter((r, j) => !k.includes(j)); tabla.splice(i < 0 ? 0 : i, 0, ...clon(nuevas)); $('plFecha').value = tFecha;
   if (!await guardaTabla()) { tabla = T; return false; }
-  const X = new Set(tabla.filter(r => nuevas.some(n => n.plano === r.plano))), n = lista.filter(p => !p.parcial && candidatas(p, tabla).some(r => X.has(r))).length; filtro = base; planos(); $('nlP').value = base; nlPinta(1); return n;
+  const X = new Set(tabla.filter(r => nuevas.some(n => n.plano === r.plano))), n = lista.filter(p => !p.parcial && candidatas(p, tabla).some(r => X.has(r) || r.cam && nuevas.some(n => n.plano === r.plano))).length; filtro = base; planos(); $('nlP').value = base; nlPinta(1); return n;
 }
-window.PF = { refresca, relee, abreLabor, guardaPlano, lista: () => lista.filter(p => !p.hist), todos: () => lista, guardaLote, listo: () => listo, tabla: () => tabla, tFecha: () => tFecha, guarda, copia, formato, guardaVarios, ajuste, abrirPF, idDe, aviso: avisa, edita: (p, a, n) => { pon(clon(p), a ? clon(a) : null, n); location.hash = 'revisar'; scrollTo(0, 0); } };
+window.PF = { cambios: () => cambios.D || {}, guardaCambios, repasa: () => { evalua(); segunda(); }, borrados, mono: () => mono, ponMono, refresca, relee, abreLabor, guardaPlano, lista: () => lista.filter(p => !p.hist), todos: () => lista, guardaLote, listo: () => listo, tabla: () => tabla, tFecha: () => tFecha, guarda, copia, formato, guardaVarios, ajuste, abrirPF, idDe, aviso: avisa, edita: (p, a, n) => { pon(clon(p), a ? clon(a) : null, n); location.hash = 'revisar'; scrollTo(0, 0); } };
 
 // ---------- vistas y arranque ----------
 const TIT = { malla: ['Malla por frente', 'Es una referencia: en el PF se declara lo instalado.'], labor: ['Revisa una labor completa', 'Sigue las filas de pernos PF por PF y muestra dónde empieza el error.'], lote: ['Revisa tus protocolos', ''], crear: ['Prepara el PF siguiente', 'La página calcula los datos. Tú creas el PF en Dalux y los copias.'], guardados: ['Tus protocolos', 'Cada uno se compara con el anterior de su labor.'], planillas: ['Pasa tus PF al Excel', 'Pasa a la planilla lo que falta y muestra qué revisar en ella.'], pasar: ['Pásalo a Dalux', ''], ayuda: ['Cómo se usa', 'Una explicación corta por cada pestaña. Las imágenes usan datos inventados.'], planos: ['Tabla de planos', 'De aquí salen la sección, los pernos y la malla que exige la revisión.'] };
@@ -464,7 +470,7 @@ function vista() {
   for (const x of ['revisar', 'labor', 'lote', 'crear', 'pasar', 'guardados', 'planillas', 'planos', 'malla', 'ayuda']) $('s-' + x).hidden = x !== v;
   document.querySelectorAll('nav a').forEach(a => a.hash === '#' + (v === 'pasar' ? 'crear' : v) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   evalua(); if (TIT[v]) { [$('vh').textContent, $('vp').textContent] = TIT[v]; $('tira').style.display = 'none'; }
-  if (v === 'labor') pintaLabor(); if (v === 'lote') window.pintaLote(); if (v === 'guardados') guardados(); if (v === 'planillas') window.pintaPlanilla(); if (v === 'planos') planos(); if (v === 'malla') window.pintaMalla?.(); if (v === 'pasar') pintaPasar();
+  if (v === 'labor') pintaLabor(); if (v === 'lote') window.pintaLote(); if (v === 'guardados') guardados(); if (v === 'planillas') window.pintaPlanilla(); if (v === 'planos') { planos(); window.pintaCambios?.(); } if (v === 'malla') window.pintaMalla?.(); if (v === 'pasar') pintaPasar();
   $('vAy').hidden = ay; $('vAy').hash = 'ayuda-' + (v === 'pasar' ? 'crear' : v);
   if (ay && location.hash !== '#ayuda') $(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
 }
@@ -480,10 +486,10 @@ abre();
 (async () => {
   try { db = window.claude?.use ? await Promise.race([claude.use('db'), new Promise(r => setTimeout(r, 20000, null))]) : null;
     if (db) {
-      const [q, t, xc] = await Promise.all([db.collection('pfs').get(), db.doc('config/tabla').get(), db.doc('config/excepciones').get().catch(() => null)]); if (xc?.exists) ponExcepciones(xc.data());
-      lista = q.docs.map(d => ({ paradas: [], ...clon(d.data()) })); const ya = new Set(lista.map(p => nPF(p.pf))); lista.push(...(await leeHist()).filter(p => !ya.has(nPF(p.pf))));
+      const [q, t, xc, sc] = await Promise.all([db.collection('pfs').get(), db.doc('config/tabla').get(), db.doc('config/excepciones').get().catch(() => null), db.doc('config/cambios').get().catch(() => null)]); if (xc?.exists) ponExcepciones(xc.data()); cambios = sc?.exists ? sc.data() : { D: {} }; ponCambios(cambios);
+      lista = q.docs.map(d => ({ paradas: [], ...clon(d.data()) })); const ya = new Set(lista.map(p => nPF(p.pf))); lista.push(...(await leeHist()).filter(p => !ya.has(nPF(p.pf)))); lista = lista.filter(p => !p.borrado); mono = (await db.doc('config/mono').get().catch(() => null))?.data?.() || null;
       if (t.exists && t.data().filas) { tabla = clon(t.data().filas); tFecha = t.data().fecha; }
-    } else { lista = LS.get('lista') || []; const t = LS.get('tabla'); if (t) { tabla = t.filas; tFecha = t.fecha; } avisa('No hay conexión con tus guardados. Lo que guardes quedará solo en este equipo.'); }
+    } else { cambios = LS.get('cambios') || { D: {} }; ponCambios(cambios); lista = LS.get('lista') || []; const t = LS.get('tabla'); if (t) { tabla = t.filas; tFecha = t.fecha; } avisa('No hay conexión con tus guardados. Lo que guardes quedará solo en este equipo.'); }
     const tb = LS.get('tablaBorrador'); if (tb?.filas) { tabla = tb.filas; plTocada = true; }
     listo = true;
     if (tocado) { const g = porId(idDe(cur)), b = LS.get('borrador'); if (g?.guardado && !(b?.t > g.guardado)) tocado = false; } // el PF se cargó de nuevo después de ese borrador

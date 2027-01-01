@@ -151,7 +151,7 @@ function celular(){
   let cab = '', cu = '';
   if(S.v === 'ini'){
     const t = sinS ? 'Estás sin señal, puedes seguir trabajando' : !PF || sinAcceso() || !PF.L ? `Hola${nombre ? ', ' + esc(nombre) : ''}` : o.length ? `${nombre ? esc(nombre) + ', tienes' : 'Tienes'} ${o.length} PF por corregir` : `${nombre ? esc(nombre) + ', no' : 'No'} hay PF por corregir`;
-    const s = sinS ? (pend() ? `${plu(pend(), 'cambio guardado', 'cambios guardados')} en este teléfono` : 'No tienes nada por subir') : PF && PF.L && PF.L.length ? `${enCurso().length} en curso, según el Excel ${PF.excel ? cuando(PF.excel.cuando) : 'cargado'}` : !PF && !errPF ? 'Revisando tus protocolos' : '';
+    const s = sinS ? (pend() ? `${plu(pend(), 'cambio guardado', 'cambios guardados')} en este teléfono` : 'No tienes nada por subir') : PF && PF.L && PF.L.length ? `${enCurso().length} en curso, según ${PF.excel && PF.excel.exp ? `Dalux ${cuando(PF.excel.exp.slice(0, 10).split('-').reverse().join('-'))} a las ${PF.excel.exp.slice(11)}` : `el Excel ${PF.excel ? cuando(PF.excel.cuando) : 'cargado'}`}` : !PF && !errPF ? 'Revisando tus protocolos' : '';
     cab = `<h1 class="n">${t}</h1><p>${s}${sinS ? ' <button data-a="hoja" data-v="senal" style="text-decoration:underline;min-height:44px;color:#fff">Ver qué puedes usar</button>' : ''}</p>${estadoPF()}`;
     if(PF && PF.L && PF.L.length) {
       const E = ['o','v','i','k'].map(k => [k, de(k).length]);

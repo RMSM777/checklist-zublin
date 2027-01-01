@@ -78,6 +78,7 @@ const ARCHIVOS_PROPIOS = [
   './control-pf/app.js?v=fe19b138',
   './control-pf/leerplano.js?v=fe19b138',
   './control-pf/cargaplano.js?v=fe19b138',
+  './control-pf/cambios.js?v=fe19b138',
   './control-pf/malla.js?v=fe19b138',
   './control-pf/tabla.js?v=fe19b138',
   './control-pf/puente.js?v=fe19b138',

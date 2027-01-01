@@ -94,8 +94,9 @@ const PFV = (function(){
       const todos = D.todos.length ? D.todos : [];
       D.hist.forEach(h => todos.push(...estira(h)));
       const M = new Map(); todos.forEach(p => M.set(nPF(p.pf), p)); D.pfs.forEach(p => M.set(nPF(p.pf), p));
-      const T = [...M.values()], PF = { todos: () => T, tabla: () => D.tabla };
+      const T = [...M.values()].filter(p => !p.borrado), PF = { todos: () => T, tabla: () => D.tabla };
       if (typeof ponExcepciones === 'function') ponExcepciones(D.exc || {});
+      if (typeof ponCambios === 'function') ponCambios(D.cam || {});
       vistosB = Object.fromEntries((D.vistos || []).map(k => [k, 1]));
       const arch = new Set((D.ultimo?.pfs || []).map(String));
       let V = T.filter(p => !p.parcial && (!arch.size || arch.has(nPF(p.pf)))); if (!V.length) V = T.filter(p => !p.parcial);
@@ -112,7 +113,7 @@ const PFV = (function(){
   async function documentos(){
     const K = 'pf|' + SB.ses.uid, c = (await CAJA.get(K)) || {}, V = [];
     for(;;){ const j = await SB.pide(`pf_documentos?select=ruta,actualizado_en&user_id=eq.${grupo}&order=ruta.asc&limit=1000&offset=${V.length}`); V.push(...j); if(j.length < 1000) break; }
-    const sirve = r => /^pfs\//.test(r) || /^config\/(hist(-\d+)?|tabla|ultimo|vistos|excepciones|tronaduras|resumen|ubicaciones)$/.test(r);
+    const sirve = r => /^pfs\//.test(r) || /^config\/(hist(-\d+)?|tabla|ultimo|vistos|excepciones|cambios|tronaduras|resumen|ubicaciones)$/.test(r);
     const hay = V.filter(x => sirve(x.ruta)), faltan = hay.filter(x => !c[x.ruta] || c[x.ruta].v !== x.actualizado_en).map(x => x.ruta), n = {};
     for(let i = 0; i < faltan.length; i += 40){
       const j = await SB.pide(`pf_documentos?select=ruta,datos,actualizado_en&user_id=eq.${grupo}&ruta=${encodeURIComponent(enLista(faltan.slice(i, i + 40)))}`);
@@ -146,7 +147,7 @@ const PFV = (function(){
     Object.keys(D).forEach(r => { vDe[r] = D[r].v; });
     const hist = []; for(let i = 0; i < ((d('config/hist') || {}).n || 0); i++) if(d('config/hist-' + i)) hist.push(d('config/hist-' + i));
     const ult = d('config/ultimo') || null;
-    const L = f({ todos:[], hist, pfs: Object.keys(D).filter(r => /^pfs\//.test(r)).map(d), tabla: (d('config/tabla') || {}).filas || [], exc: d('config/excepciones'), vistos: (d('config/vistos') || {}).k, ultimo: ult }).map(p => Object.assign(p, { nv: NIV(p.nv) }));
+    const L = f({ todos:[], hist, pfs: Object.keys(D).filter(r => /^pfs\//.test(r)).map(d), tabla: (d('config/tabla') || {}).filas || [], exc: d('config/excepciones'), cam: d('config/cambios'), vistos: (d('config/vistos') || {}).k, ultimo: ult }).map(p => Object.assign(p, { nv: NIV(p.nv) }));
     /* foto del resultado por cada Excel, para poder decir qué cambió */
     const clave = ult ? ult.nombre + '|' + D['config/ultimo'].v : '', res = {}; L.forEach(p => { res[p.n] = p.e; });
     let R = d('config/resumen') || null, nuevo = null;
@@ -155,7 +156,7 @@ const PFV = (function(){
       else if(JSON.stringify(R.res) !== JSON.stringify(res)) nuevo = Object.assign({}, R, { res });
       if(nuevo){ R = nuevo; guarda('config/resumen', nuevo).catch(() => {}); }
     }
-    return { acceso:true, L, excel: ult ? { nombre: ult.nombre, cuando: ult.cuando } : null, tron: d('config/tronaduras') ? { nombre: d('config/tronaduras').nombre, hasta: d('config/tronaduras').hasta } : null,
+    return { acceso:true, L, excel: ult ? { nombre: ult.nombre, cuando: ult.cuando, exp: ult.exp || '' } : null, tron: d('config/tronaduras') ? { nombre: d('config/tronaduras').nombre, hasta: d('config/tronaduras').hasta } : null,
       cambios: compara(L, R && R.prev), cambiosDesde: R && R.prevCuando, ubic: (d('config/ubicaciones') || {}).u || {}, leido: Date.now() };
   }
 

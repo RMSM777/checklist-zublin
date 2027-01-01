@@ -99,9 +99,28 @@ function posibles(pf, tabla) {
   const a = mm(pf.pkIni), b = mm(pf.pkFin);
   let c = tabla.filter(r => calza(r.labor, pf.labor) && (r.tipo === '*' || !r.tipo || (r.tipo === 'T') === (pf.tipo === 'Término de labor'))
     && !(mm(r.hasta) != null && a != null && a >= mm(r.hasta)) && !(mm(r.desde) != null && b != null && b <= mm(r.desde)));
-  const del = c.filter(r => planoBase(r.plano) === planoBase(pf.plano));
+  c = conCambios(pf, c, tabla); const del = c.filter(r => planoBase(r.plano) === planoBase(pf.plano));
   return !vacio(pf.plano) && del.length ? del : c;
 }
+/* SCT y SDI aprobadas que cambian la fortificación: mandan sobre el plano que regía en su fecha (Rodrigo, 31-12-2026).
+   Un plano emitido después vuelve a mandar, salvo que se marque "siempre". Son datos: van en config/cambios y nunca en el código.
+   Cada una dice la labor, desde cuándo rige y qué cambia (c). "usa" es para cuando manda fortificar según otro plano. */
+let CAMB = [], CAMT = [];
+const CAMK = ['n', 'l1', 'l2', 'malla', 'esp', 'capa'], nomC = x => `${x.tipo} ${x.n}`;
+const ponCambios = d => { CAMT = Object.values(d?.D || {}).filter(x => x && x.tipo && x.n && !x.borrado).sort((a, b) => (fecha(a.rige) || 0) - (fecha(b.rige) || 0)); CAMB = CAMT.filter(x => x.manda && /^Aprobad/.test(x.estado) && fecha(x.rige)); };
+const tocaC = (x, pf) => { const f = fechaRige(pf), a = mm(pf.pkIni), b = mm(pf.pkFin); return calza(x.labor, pf.labor) && !(f && (fecha(x.rige) > f || fecha(x.fin) && fecha(x.fin) <= f))
+  && (!x.tr || x.tr === '*' || (x.tr === 'T') === (pf.tipo === 'Término de labor')) && !(mm(x.hasta) != null && a != null && a >= mm(x.hasta)) && !(mm(x.desde) != null && b != null && b <= mm(x.desde)); };
+function conCambios(pf, c, tabla) {
+  for (const x of CAMB) { if (!tocaC(x, pf)) continue; const da = CAMK.filter(k => !vacio(x.c?.[k])), despues = r => !x.siempre && fecha(r.rige) > fecha(x.rige);
+    if (x.usa) { const de = tabla.filter(r => r.plano && planoBase(r.plano) === planoBase(x.usa) && (!x.sec || nSec(r.sec) === nSec(x.sec)) && (r.tipo === '*' || !r.tipo || (r.tipo === 'T') === (pf.tipo === 'Término de labor'))); if (de.length && !c.some(despues)) c = de.map(r => ({ ...r, labor: x.labor, cam: { usa: x } })); }
+    if (!da.length) continue;
+    if (!c.length && !x.usa && x.sec) c = [{ area: '', plano: '', labor: x.labor, sec: x.sec, tipo: '*', n: '', l1: '', l2: '', malla: '', esp: '', capa: '', conf: 'v', nota: '' }];
+    c = c.map(r => x.sec && !x.usa && nSec(r.sec) !== nSec(x.sec) || despues(r) ? r : { ...r, ...Object.fromEntries(da.map(k => [k, x.c[k]])), ...(da.includes('esp') && !da.includes('capa') ? { capa: '' } : {}), cam: { ...r.cam, ...Object.fromEntries(da.map(k => [k, x])) } }); }
+  return c;
+}
+// frase que dice de dónde salió el dato, cuando no es el plano
+const porC = (r, ...ks) => { const x = [...ks, 'usa'].map(k => r?.cam?.[k]).find(Boolean); return x ? ` Lo manda la ${nomC(x)} del ${x.rige}, no el plano.` : ''; };
+const cambiosDe = pf => CAMT.filter(x => /^Aprobad/.test(x.estado) && !/^\s*\*\s*$/.test(x.labor || '') && !vacio(x.labor) && tocaC(x, pf));
 // Paradas del PF anterior y de este en una sola lista, con el salto de número y de PK entre una y otra. No completa nada: solo muestra lo anotado
 function seguidas(pf, prev) {
   const de = (p, q) => numeros(p).map(z => [p.paradas[z.i], z.i, z]).map(([x, i, z]) => ({ q, pf: nPF(p.pf), n: String(x.n ?? '').trim(), k: z.k, pk: z.pk, b: x.b, cant: pernos(x.b)?.length || 0, fr: esFrente(p), i })).sort((a, b) => /^\d+$/.test(a.n) && /^\d+$/.test(b.n) ? a.n - b.n : a.i - b.i);
@@ -204,6 +223,7 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
     if (x == null || y == null) return rut(1, 'Empalme', `No se puede comparar ${tx} con ${ty}: falta un PK.`);
     if (x !== x || y !== y) return;
     if (x === y) ok(1, 'Empalme', `${tx} y ${ty} coinciden en ${fmt(x)}.`);
+    else if (Math.abs(x - y) <= CMS) ver(1, 'Empalme', `${tx} es ${fmt(x)} y ${ty} es ${fmt(y)}: ${fmt(Math.abs(x - y))} m de diferencia. Son centímetros: confirma cuál es el de la mensura.`);
     else if (Math.abs(x - y) > 500) (pf.filtro ? rut : ver)(1, 'Empalme', `${tx} es ${fmt(x)} y ${ty} es ${fmt(y)}. Hay ${fmt(Math.abs(x - y))} m entre ellos: falta cargar un PF intermedio, es otro frente o hay un PK mal digitado.`);
     else { mal[k] = 1; obs(1, 'Empalme', `${tx} es ${fmt(x)} y ${ty} es ${fmt(y)}: diferencia de ${fmt(Math.abs(x - y))} m.`); }
   };
@@ -229,7 +249,10 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
   }
   else {
     const mism = tabla.filter(r => r.plano && planoBase(r.plano) === planoBase(pf.plano)), aqui = mism.filter(r => calza(r.labor, pf.labor)), hoyR = aqui.filter(r => vig.includes(r));
-    if (!mism.length) ver(2, 'Plano', `${pf.plano} no está en la tabla de planos. Confírmalo en Box.`);
+    const us = cand.find(r => r.cam?.usa), suyo = us && planoBase(us.plano) === planoBase(pf.plano);
+    if (suyo) ok(2, 'Plano', `${corto(pf.plano)}.${porC(us)}`);
+    else if (us) ver(2, 'Plano', `Declara ${corto(pf.plano)} y la ${nomC(us.cam.usa)} del ${us.cam.usa.rige} manda fortificar según el ${corto(us.plano)}.`);
+    else if (!mism.length) ver(2, 'Plano', `${pf.plano} no está en la tabla de planos. Confírmalo en Box.`);
     else if (!aqui.length) {
       if (cerrado(pf)) rut(2, 'Plano', `Declara ${pf.plano}. Hoy la tabla pone ${pf.labor} en otro plano; al firmarse pudo regir este.`);
       else if (todas.some(r => r.plano)) { mal.plano = 1; obs(2, 'Plano', `${pf.plano} no incluye ${pf.labor} según la tabla. Corresponde ${[...new Set(todas.filter(r => r.plano && vig.includes(r)).map(r => r.plano))].join(' o ') || 'otro plano'}.`); }
@@ -260,12 +283,13 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
   const alt = fila ? cand.filter(r => nSec(r.sec) === nSec(fila.sec) && planoBase(r.plano) === planoBase(fila.plano)) : [], ant = fila ? otras.filter(r => nSec(r.sec) === nSec(fila.sec)) : [];
   const conPlano = (e, k, t, x, c, uni, donde = '', marca = () => mal[k] = 1) => {
     const V = [...new Set(alt.map(r => mm(r[c])).filter(y => y != null))]; if (!V.length || x !== x) return;
-    const q = y => fmt(y, 0) + uni, d = `${donde || 'PF'} ${x == null ? 'vacío' : q(x)}, sección ${fila.sec} pide ${V.map(q).join(' o ')}.`;
+    const q = y => fmt(y, 0) + uni, xc = alt.map(r => r.cam?.[c]).find(Boolean), d = `${donde || 'PF'} ${x == null ? 'vacío' : q(x)}, sección ${fila.sec} pide ${V.map(q).join(' o ')}.${xc ? porC({ cam: { [c]: xc } }, c) : ''}`;
     if (V.includes(x)) return V.length === 1 ? ok(e, t, d) : rut(e, t, `${donde || 'PF'} ${q(x)}. Según la versión, la sección ${fila.sec} pide ${V.map(q).join(' o ')}: falta la fecha del cambio en Planos.`);
-    const w = !fx && ant.find(r => mm(r[c]) === x);
+    const w = !fx && !xc && ant.find(r => mm(r[c]) === x);
     if (w) return ver(e, t, `${donde || 'PF'} ${q(x)}, que es lo que pedía ${/_ANTERIOR$/i.test(w.plano) ? 'una versión anterior' : 'la ' + corto(w.plano)}. ${pregunta(fila)}`);
-    if (duro(fila)) { marca(); obs(e, t, d); } else ver(e, t, d + ' Dato por verificar en el plano.');
+    if (duro(fila) || xc) { marca(); obs(e, t, d); } else ver(e, t, d + ' Dato por verificar en el plano.');
   };
+  for (const x of cambiosDe(pf)) na(2, nomC(x), `${x.rige ? x.rige + ': ' : ''}${x.tema || ''}${x.manda ? '' : ' No cambia pernos, malla ni shotcrete.'}`);
 
   // Etapas 3 y 6. Shotcrete contra la guía
   const shot = (e, p, n) => {
@@ -297,7 +321,7 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
       /* El espesor del plano es el total. Va en una sola capa (70 o 75) o en dos: 50 más 20, 40 más 30 o 50 más 25 (Rodrigo, 28 y 31-12-2026).
          Una segunda capa del espesor completo no se suma con la primera: sobra una de las dos */
       const x = mm(pf.s_esp), y = pf.r_ap === 'NO' ? null : mm(pf.r_esp), dos = y > 0, tot = dos ? x + y : x, c2 = mm(pe.capa), c1 = c2 == null ? null : mm(pe.esp) - c2, T = 'Espesor según plano', q = v => fmt(v, 0), marca = () => { mal.s_esp = 1; if (dos) mal.r_esp = 1; };
-      const suma = `${q(y)} mm de primera capa más ${q(x)} mm de segunda dan`, par = capasDe(mm(pe.esp), c2), dice = par.map(([a, b]) => `${q(a)} más ${q(b)}`).join(' o '), pide = `${pe.q[0].toUpperCase() + pe.q.slice(1)} pide ${pe.esp} mm: una sola capa de ${pe.esp}${dice ? `, o dos de ${dice}` : ''}.`;
+      const suma = `${q(y)} mm de primera capa más ${q(x)} mm de segunda dan`, par = capasDe(mm(pe.esp), c2), dice = par.map(([a, b]) => `${q(a)} más ${q(b)}`).join(' o '), pide = `${pe.q[0].toUpperCase() + pe.q.slice(1)} pide ${pe.esp} mm: una sola capa de ${pe.esp}${dice ? `, o dos de ${dice}` : ''}.${porC(Q[0], 'esp', 'capa')}`;
       if (!dos && x !== mm(pe.esp) && par.some(([, b]) => b === x)) ver(e, T, `Hay ${q(x)} mm sobre malla, que es una segunda capa, y falta anotar la primera sobre roca. ${pide}`);
       else if (!dos && pf.r_ap === 'SI' && x < mm(pe.esp)) ver(e, T, `Hay ${q(x)} mm sobre malla y falta anotar el espesor de la primera capa. ${pide}`);
       else if (dos && c2 != null && tot === mm(pe.esp) && x !== c2) ver(e, T, `Tiene ${q(y)} mm de primera capa y ${q(x)} mm de segunda. Completan los ${pe.esp} mm, pero ${pe.q} las reparte en ${q(c1)} más ${q(c2)}.`);
@@ -329,7 +353,7 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
     if (fila && mm(fila.l2) != null && !giro) vacio(pf.p_l2) && sin('p_l2') ? falta('p_l2', 4, 'Largo perno 2') : conPlano(4, 'p_l2', 'Largo perno 2', l2x, 'l2', ' m');
   }
   if (LG?.s === 'nc') rut(4, 'Largo de pernos', `Tiene ${LG.i}. No está cargado el plano que regía en su fecha, así que no se compara con el de hoy.`);
-  else if (LG?.P && LG.i) { const d = `Tiene ${LG.i} y el plano pide ${LG.P.t}${LG.P.f ? ` (sección ${LG.P.f.sec}, ${corto(LG.P.f.plano)})` : ''}.`;
+  else if (LG?.P && LG.i) { const d = `Tiene ${LG.i} y el plano pide ${LG.P.t}${LG.P.f ? ` (sección ${LG.P.f.sec}, ${corto(LG.P.f.plano)})` : ''}.${porC(LG.P.f, 'l1', 'l2')}`;
     if (LG.s === 'ok') ok(4, 'Largo de pernos', d); else if (LG.s === 'mal') { mal.p_l1 = 1; obs(4, 'Largo de pernos', d); } else if (LG.s === 'ver') ver(4, 'Largo de pernos', d + ' Dato por verificar en el plano.'); }
   if (/APLICA/.test(norm(pf.p_l2)) && mm(pf.p_t2) > 0) { mal.p_l2 = 1; obs(4, 'Largo perno 2', `Dice "${pf.p_l2}" y tiene ${fmt(mm(pf.p_t2), 0)} pernos anotados.`); }
   if (l1 != null && l1 === l2x && mm(pf.p_t2) > 0) ver(4, 'Largo 1 y Largo 2', `Los dos dicen ${fmt(l1, 0)} m. Si son del mismo largo, van juntos en Largo 1.`);
@@ -349,7 +373,7 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
     else if (!N.length) rut(4, 'Pernos por parada', `Son ${Q} pernos. La tabla de planos no trae cuántos van por parada en esta labor.`);
     else if (si) ok(4, 'Pernos por parada', term ? `${Q} pernos de frente.` : `${Q} pernos: ${Q / si} paradas de ${si}.`);
     else if (term) ver(4, 'Pernos de frente', `Tiene ${Q} y el plano pide ${N.join(' o ')}.`);
-    else if (cnt) ver(4, 'Pernos por parada', `Tiene ${Q} pernos (${d}) en ${cnt} ${cnt === 1 ? 'fila' : 'filas'}${Q % cnt ? '' : `, ${Q / cnt} por fila`}. El plano pide ${N.map(n => n * cnt).join(' o ')}: ${N.join(' o ')} por fila.${N.some(n => Q % n === 0 && Q / n > cnt) ? ` Alcanza para ${N.map(n => Q / n).find(x => x > cnt && x % 1 === 0)} filas: puede faltar anotar una.` : ''}${ns(otras).some(cabe) ? ' Sí calza con otra versión del plano.' : ''}`);
+    else if (cnt) ver(4, 'Pernos por parada', `Tiene ${Q} pernos (${d}) en ${cnt} ${cnt === 1 ? 'fila' : 'filas'}${Q % cnt ? '' : `, ${Q / cnt} por fila`}. El plano pide ${N.map(n => n * cnt).join(' o ')}: ${N.join(' o ')} por fila.${porC(cand.find(r => r.cam?.n || r.cam?.usa), 'n')}${N.some(n => Q % n === 0 && Q / n > cnt) ? ` Alcanza para ${N.map(n => Q / n).find(x => x > cnt && x % 1 === 0)} filas: puede faltar anotar una.` : ''}${ns(otras).some(cabe) ? ' Sí calza con otra versión del plano.' : ''}`);
     else if (mu) ver(4, 'Pernos por parada', `${Q} pernos son ${Q / mu} paradas de ${mu}, pero en ${fmt(la)} m caben ${c0} o ${c0 + 1}.`);
     else ver(4, 'Pernos por parada', `Tiene ${Q} pernos (${d}) y no alcanza para paradas completas de ${N.join(' o ')}.${ns(otras).some(cabe) ? ' Sí calza con otra versión del plano.' : ''}`);
     if (!h1 && h2) ver(4, 'Largo 1 y Largo 2', `Largo 1 ${/APLICA/.test(norm(pf.p_l1)) ? 'dice "No aplica"' : 'está en 0'} y los ${fmt(h2, 0)} helicoidales quedaron en Largo 2. Lo normal es partir por Largo 1.`);
@@ -391,8 +415,8 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
       for (const x of cua.X) { if (x.ok) continue; if (x.f) { if (x.mn || !x.e) mp[x.f.i].n = 1; if (x.mk || !x.e) mp[x.f.i].pk = 1; } obs(4, x.e ? `Fila ${x.f?.t || x.e.n}` : 'Fila de más', x.d); }
       for (const x of cua.ac) { ok(4, 'Excepción aceptada', dAcep(x)); R.at(-1).ac = 1; }
       if (!cua.malas && !cua.ac.length) ok(4, 'Filas de pernos', `${dice} Lo anotado está correcto.`);
-      if (cua.extra.length) ver(4, `Fila de más en el ${pPF}`, `El ${pPF} termina en ${fmt(cua.pe)} y anota ${cua.extra.length === 1 ? 'la fila' : 'las filas'} ${cua.extra.map(fFila).join(' y ')}, fuera de su avance. ${cua.malas ? 'Míralo antes de corregir este PF.' : cua.X.some(x => x.f && cua.extra.some(z => z.k === x.f.k)) ? `Esa fila es de este PF, que la tiene bien. Lo que sobra está en el ${pPF}.` : 'Este PF siguió desde ahí.'}`);
-      if (cua.salto) ver(4, `Fila que falta en el ${pPF}`, `Entre la última fila del ${pPF} y el inicio de este PF cabe otra en ${fPk(cua.salto)} y no está anotada.`);
+      if (cua.extra.length) (cerrado(prev) && !cua.malas ? rut : ver)(4, `Fila de más en el ${pPF}`, `El ${pPF} termina en ${fmt(cua.pe)} y anota ${cua.extra.length === 1 ? 'la fila' : 'las filas'} ${cua.extra.map(fFila).join(' y ')}, fuera de su avance. ${cua.malas ? 'Míralo antes de corregir este PF.' : cua.X.some(x => x.f && cua.extra.some(z => z.k === x.f.k)) ? `Esa fila es de este PF, que la tiene bien. Lo que sobra está en el ${pPF}.` : 'Este PF siguió desde ahí.'}`);
+      if (cua.salto) (cerrado(prev) && !cua.malas ? rut : ver)(4, `Fila que falta en el ${pPF}`, `Entre la última fila del ${pPF} y el inicio de este PF cabe otra en ${fPk(cua.salto)} y no está anotada.`);
       if (cua.base.de === 'propia') rut(4, 'Numeración', prev && !esFrente(prev) ? (sigue ? `Faltan las paradas del ${pPF} para comparar.` : `El ${pPF} no toca a este PF, así que no se compara la numeración.`) : `Parte en ${N[0]} sin PF anterior cargado.`);
       if (nx && cua.sig && cua.base.de !== 'next' && cua.base.de !== 'cad' && !cua.malas) { const z = nx.reduce((m, x) => x.n < m.n ? x : m); z.n === cua.sig.n ? ok(4, 'Numeración', `Calza con la ${z.n} del PF-${nPF(next.pf)}.`) : obs(4, 'Numeración', `Termina en ${N.at(-1)} y el PF-${nPF(next.pf)} parte en ${z.n}.`); }
     } else {
@@ -410,7 +434,7 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
     L.forEach((x, i) => {
       if (x.k == null) { raro = 1; return malK(x, 'Falta el PK.'); }
       if (!lee(x)) { raro = 1; return malK(x, `PK mal escrito: "${P[x.i].pk}".`); }
-      const f = a != null && x.k < a ? a - x.k : b != null && x.k > b ? x.k - b : 0; // hasta 10 cm del borde se acepta: es el redondeo a un decimal
+      const f = a != null && x.k < a ? a - x.k : b != null && x.k > b ? x.k - b : 0; // hasta 15 cm del borde se acepta: es el redondeo a un decimal
       if (f > BORDE) { raro = 1; malK(x, `PK ${fmt(x.k, 1)} queda fuera del tramo ${fmt(a) || '(vacío)'} a ${fmt(b) || '(vacío)'}.`); }
     });
     const pasos = term || !con ? [] : L.slice(1).map((x, i) => [x, L[i]]).filter(([x, y]) => lee(x) && lee(y)).map(([x, y]) => [x, y, (x.k - y.k) * sg]);
@@ -442,7 +466,7 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
     }
     if (vacio(pf.m_inst)) falta('m_inst', 5, 'Instalación', 'Falta indicarla.');
     else if (/^OTRO/.test(norm(pf.m_inst))) rut(5, 'Instalación', `Dice "${pf.m_inst}". Confírmalo en Dalux.`);
-    else if (fila && fila.malla) { const d = `PF "${pf.m_inst}", sección ${fila.sec} pide "${MALLAS[fila.malla]}".`; pf.m_inst === MALLAS[fila.malla] ? ok(5, 'Instalación', `${pf.m_inst}, según la sección.`) : duro(fila) ? (mal.m_inst = 1, obs(5, 'Instalación', d)) : ver(5, 'Instalación', d + ' Dato por verificar en el plano.'); }
+    else if (fila && fila.malla) { const d = `PF "${pf.m_inst}", sección ${fila.sec} pide "${MALLAS[fila.malla]}".${porC(fila, 'malla')}`; pf.m_inst === MALLAS[fila.malla] ? ok(5, 'Instalación', `${pf.m_inst}, según la sección.`) : duro(fila) ? (mal.m_inst = 1, obs(5, 'Instalación', d)) : ver(5, 'Instalación', d + ' Dato por verificar en el plano.'); }
     else if (term && pf.m_inst === MALLAS.G) { mal.m_inst = 1; obs(5, 'Instalación', 'El término de labor exige malla hasta piso, no gradiente a gradiente.'); }
     else if (prev && !vacio(prev.m_inst) && prev.tipo === pf.tipo && prev.m_inst !== pf.m_inst) ver(5, 'Instalación', `Dice "${pf.m_inst}" y el ${pPF} tiene "${prev.m_inst}". Confirma cuál pide el plano.`);
     else rut(5, 'Instalación', `Confirma "${pf.m_inst}" en el plano: la tabla no lo registra.`);
@@ -653,8 +677,9 @@ function leer(txt) {
 }
 // Filas de pernos que caen en el avance de un PF: parten 1,2 m después de la última del PF anterior y llegan hasta el PK donde termina el avance.
 // La que se pasa es la primera del PF siguiente (regla de Rodrigo, 25-12-2026; así están 9 de cada 10 PF completados).
-// Devuelve las que corresponden (E), lo anotado comparado una a una (X) y la próxima (sig). Hasta 10 cm del borde puede ir en cualquiera de los dos PF
-const BORDE = 100, fPk = k => fmt(k1(k), 1), fFila = x => `${x.n} en ${fPk(x.k)}`;
+// Devuelve las que corresponden (E), lo anotado comparado una a una (X) y la próxima (sig). Hasta 15 cm del borde puede ir en cualquiera de los dos PF
+// El PK de la fila va redondeado a un decimal y el del avance no: con 10 cm exactos marcaba filas que están bien (medido en 1.024 PF firmados, 31-12-2026)
+const BORDE = 150, CMS = 50, fPk = k => fmt(k1(k), 1), fFila = x => `${x.n} en ${fPk(x.k)}`;
 // Filas que no siguen la regla y la persona a cargo ya aceptó, con su motivo. Son datos: se guardan en config/excepciones y nunca van en el código.
 // Cada una vale solo para ese PF, esa fila y ese PK: si algo cambia, la revisión vuelve a avisar
 let EXCEP = [];
@@ -709,7 +734,11 @@ function cuadra(pf, prev, next, cad) {
 function corrido(pf, lista) {
   const k = mm(pf.pkIni); if (k == null || k !== k || !vacio(pf.pkFin) || !lista) return null;
   const T = numeros(pf).map(x => x.n).filter(x => x != null), Z = lista.filter(p => !p.parcial && nLab(p.labor) === nLab(pf.labor) && nPF(p.pf) !== nPF(pf.pf)).map(p => ({ p, a: mm(p.pkIni), b: mm(p.pkFin) })).filter(z => z.a != null && z.b != null && z.a < z.b);
-  const q = Z.find(z => z.a === k)?.p; if (!q || Z.some(z => z.b === k)) return null;
+  const q = Z.find(z => z.a === k)?.p; if (Z.some(z => z.b === k)) return null;
+  if (!q) { // ningún PF parte ahí, pero todas sus filas quedan antes de ese PK: también es el final (PF-1091, 31-12-2026)
+    const F = numeros(pf); if (!F.length || esFrente(pf) || F.some(x => x.n == null || !(x.k >= 0) || x.k == null || x.k > k - BORDE) || k - Math.max(...F.map(x => x.k)) > PASO + BORDE) return null;
+    const ab = Z.filter(z => z.b < k && k - z.b <= 6000 && z.b <= Math.min(...F.map(x => x.k)) + BORDE).sort((x, y) => y.b - x.b)[0]?.p || null, d = sentido(pf) || pf.dir;
+    return { q: null, pf: { ...pf, pkIni: '', pkFin: pf.pkIni, dir: d }, prev: d === 'PK menor' ? null : ab, next: d === 'PK menor' ? ab : null }; }
   const Q = numeros(q).map(x => x.n).filter(x => x != null), dir = T.length && Q.length && Math.max(...T) < Math.min(...Q) ? 'PK mayor' : T.length && Q.length && Math.min(...T) > Math.max(...Q) ? 'PK menor' : q.dir || pf.dir;
   const abajo = Z.filter(z => z.b < k && k - z.b <= 6000).sort((x, y) => y.b - x.b)[0]?.p || null;
   return { q, pf: { ...pf, pkIni: '', pkFin: pf.pkIni, dir }, prev: dir === 'PK menor' ? q : abajo, next: dir === 'PK menor' ? abajo : q };
@@ -720,7 +749,7 @@ function revisarEn(pf, prev, next, tabla, lista) {
   const m = p => { const c = corrido(p, lista)?.pf || p, a = mm(c.pkIni), b = mm(c.pkFin); return k => a == null || b == null ? null : k >= a - BORDE && k <= b + BORDE; }, mio = m(pf), V = lista.filter(p => !p.parcial && nLab(p.labor) === nLab(pf.labor) && nPF(p.pf) !== nPF(pf.pf) && !esFrente(p));
   for (const x of numeros(pf)) { if (!(x.k >= 0) || x.k == null) continue; const o = V.find(p => numeros(p).some(y => y.k === x.k)); if (!o || (mio(x.k) && m(o)(x.k) === false)) continue; // está bien aquí: sobra en el otro
     r.R.push({ e: 4, s: 'obs', t: 'PK repetido', d: `La fila ${pf.paradas[x.i].n || 'sin número'} está en ${numeros(pf)[x.i].pk}, el mismo PK de una fila del PF-${nPF(o.pf)}. Cada PK es de una sola fila.` }); (r.mp[x.i] ||= {}).pk = 1; r.obs++; r.listo = false; }
-  const T = tramoDe(pf, lista); if (T) for (const o of V) { const z = tramoDe(o, lista), t = z ? Math.min(T.b, z.b) - Math.max(T.a, z.a) : 0; if (t <= 0 || t <= 500 && r.R.some(x => x.t === 'Empalme' && x.s === 'obs')) continue;
+  const T = tramoDe(pf, lista); if (T) for (const o of V) { const z = tramoDe(o, lista), t = z ? Math.min(T.b, z.b) - Math.max(T.a, z.a) : 0; if (t <= CMS || t <= 500 && r.R.some(x => x.t === 'Empalme' && x.s === 'obs')) continue;
     r.R = r.R.filter(x => !(x.t === 'Empalme' && x.s === 'ver' && x.d.includes(`PF-${nPF(o.pf)} `))); r.R.push({ e: 1, s: 'ver', t: 'Se pisa con otro PF', d: pisan(...(T.a < z.a || T.a === z.a && (T.b < z.b || T.b === z.b && +nPF(pf.pf) < +nPF(o.pf)) ? [T, z] : [z, T]), t) }); r.ver = r.R.filter(x => x.s === 'ver').length; r.listo = false; }
   return r;
 }
@@ -729,8 +758,8 @@ const tramoDe = (p, lista) => { const c = corrido(p, lista)?.pf || p, a = mm(c.p
 const pisan = (x, y, t) => { const n = z => 'PF-' + nPF(z.p.pf); return x.a === y.a && x.b === y.b ? `${n(x)} y ${n(y)} tienen el mismo tramo, de ${fmt(x.a)} a ${fmt(x.b)}.` : `${n(x)} termina en ${fmt(x.b)} y ${n(y)} parte en ${fmt(y.a)}: se pisan ${fmt(t)} m.`; };
 function revisarEn0(pf, prev, next, tabla, lista) {
   const c = corrido(pf, lista), cad = enCadena(pf, lista); if (!c) { const dir = cad?.de && (cad.d > 0 ? 'PK mayor' : 'PK menor'), r = revisar(dir && dir !== pf.dir ? { ...pf, dir } : pf, prev, next, tabla, undefined, cad); r.cad = cad; return r; }
-  const r = revisar(c.pf, prev, next, tabla, undefined, cad); r.cad = cad; r.R = r.R.filter(x => !(x.e === 1 && (x.vac || x.t === 'Empalme'))); r.mal.pkIni = 1; delete r.mal.pkFin;
-  r.R.push({ e: 1, s: 'obs', t: 'PK en el casillero cambiado', d: `${fmt(mm(pf.pkIni))} es donde parte el PF-${nPF(c.q.pf)}, así que este PF termina ahí. Va en PK final, no en PK inicial.` });
+  const r = revisar(c.pf, prev, next, tabla, undefined, cad); r.cad = cad; r.R = r.R.filter(x => !(x.e === 1 && (x.vac || x.t === 'Empalme')) && (c.q || x.t !== 'Paradas dentro del tramo')); r.mal.pkIni = 1; delete r.mal.pkFin;
+  r.R.push({ e: 1, s: 'obs', t: 'PK en el casillero cambiado', d: c.q ? `${fmt(mm(pf.pkIni))} es donde parte el PF-${nPF(c.q.pf)}, así que este PF termina ahí. Va en PK final, no en PK inicial.` : `Todas sus filas quedan antes de ${fmt(mm(pf.pkIni))}, así que ese PK es donde termina. Va en PK final, y falta el PK inicial.` });
   r.obs = r.R.filter(x => x.s === 'obs').length; r.ver = r.R.filter(x => x.s === 'ver').length; r.listo = false; return r;
 }
 const buscarPrev = (pf, lista) => {
@@ -851,6 +880,28 @@ function vieneDe(cad) {
 // Cada hallazgo trae los PF que participan. c: clave de grupo, m: tamaño para ordenar.
 const guiasDe = p => ['r', 's'].flatMap(q => (String(p[q + '_guia'] ?? '').match(/\d{6,}/g) || []).map(g => [g, q]));
 const vecinos = (p, q) => { const [a, b, c, d] = [p.pkIni, p.pkFin, q.pkIni, q.pkFin].map(mm); return nLab(p.labor) === nLab(q.labor) && [a, b, c, d].every(x => x != null && x === x) && Math.max(a, c) - Math.min(b, d) <= 500; };
+// Una guía puede repartirse entre labores. Si los m³ proyectados de todos los PF que la anotan caben en lo recepcionado, está bien repartida y no se avisa
+function repartida(g, ps) {
+  let suma = 0, rec = 0; for (const p of ps) for (const [x, q] of guiasDe(p)) if (x === g) { const y = mm(p[q + '_proy']), r = mm(p[q + '_rec']); if (!(y > 0) || !(r > 0)) return null; suma += y; rec = Math.max(rec, r); }
+  return { suma, rec, bien: suma <= rec };
+}
+// ---------- contra la monografía ----------
+// m: lo que anota la planilla de control para ese PF (ver MONO en planilla.js). Devuelve en palabras lo que no coincide con Dalux; lo vacío en cualquiera de los dos no se compara
+function contraMono(p, m, lista) {
+  const D = [], c = corrido(p, lista)?.pf || p, x = v => fmt(v), igG = (a, b) => { const g = z => (String(z ?? '').match(/\d{4,}/g) || []).sort().join(); return g(a) === g(b); }, na = v => /^(N ?[/.]? ?A|-)$/.test(norm(v)), e0 = v => fmt(v, 0);
+  const [m0, m1] = m.a != null && m.z != null && m.a > m.z ? [m.z, m.a] : [m.a, m.z]; // hay hojas que anotan el avance al revés
+  for (const [k, l, v] of [['pkIni', 'PK inicial', m0], ['pkFin', 'PK final', m1]]) { const y = mm(c[k]); if (y != null && y === y && v != null && Math.abs(y - v) > 10) D.push(`${l} ${x(v)} y Dalux ${x(y)}`); else if (y == null && v != null && !vacio(k === 'pkIni' ? p.pkFin || p.pkIni : p.pkIni)) D.push(`${l} ${x(v)} y Dalux no lo trae`); }
+  const F = numeros(p).filter(z => z.n != null && z.k != null && z.k === z.k).map(z => [z.n, z.k]), M = m.P.filter(z => z[0] != null && z[1] != null), o = L => L.map(z => z.join()).sort().join(';'), di = L => [...L].sort((a, b) => a[0] - b[0]).map(z => `${z[0]} en ${fPk(z[1])}`).join('; ');
+  if (M.length && (p.paradas || []).length && !esFrente(p)) { const sin = M.filter(z => !F.some(f => f[0] === z[0] && Math.abs(f[1] - z[1]) < 100)), mas = F.filter(f => !M.some(z => f[0] === z[0] && Math.abs(f[1] - z[1]) < 100)); if (sin.length || mas.length) D.push([sin.length && `fila ${di(sin)}, que Dalux no trae así`, mas.length && `no tiene la ${di(mas)} de Dalux`].filter(Boolean).join(' y ')); }
+  const L = {}; for (const [l, t] of [['p_l1', 'p_t1'], ['p_l2', 'p_t2']]) { const a = noAplica(p[l]) ? null : mL(p[l]), b = mm(p[t]); if (a > 0 && b > 0) L[a] = (L[a] || 0) + b / 1000; } const fb = mm(p.p_ft) / 1000 || 0, tx = (L, f) => [...Object.entries(L).filter(z => z[1]).sort((a, b) => a[0] - b[0]).map(([l, n]) => `${n} de ${fmt(+l, 1)} m`), f && `${f} de fibra`].filter(Boolean).join(' y ');
+  if (m.t && Object.keys(L).length && (Object.keys({ ...L, ...m.l }).some(k => (L[k] || 0) !== (m.l[k] || 0)) || fb !== (m.f || 0) && (fb || p.p_ft != null && !vacio(p.p_ft)))) D.push(`${tx(m.l, m.f)}, y Dalux ${tx(L, fb)}`);
+  if (m.m2 != null && mm(p.m_m2) != null && m.m2 !== mm(p.m_m2)) D.push(`malla ${e0(m.m2)} m² y Dalux ${e0(mm(p.m_m2))}`);
+  for (const [q, n, g, v, e] of [['r', 'primera capa', m.gs, m.ms, m.es], ['s', 'segunda capa o única', m.g2, m.mc, m.e2]]) {
+    const G = p[q + '_guia']; if (vacio(G) || vacio(g)) continue; if (na(g)) { D.push(`dice que no lleva ${n} y Dalux trae la guía ${G}`); continue; }
+    if (!igG(G, g)) D.push(`guía de ${n} ${g} y Dalux ${G}`); const y = mm(p[q + '_proy']) ?? mm(p[q + '_rec']); if (v != null && y != null && v !== y) D.push(`${e0(v)} m³ en ${n} y Dalux ${e0(y)}`); const s = mm(p[q + '_esp']); if (e != null && s != null && e !== s) D.push(`espesor de ${n} ${e0(e)} mm y Dalux ${e0(s)}`);
+  }
+  return D;
+}
 function historia(lista) {
   const G = new Map(), H = [], g = new Map(), n = p => 'PF-' + nPF(p.pf), pon = (c, m, ps, d) => H.push({ c, m, ps, d, labor: ps[0].labor });
   for (const p of lista) { if (p.parcial) continue; const k = nLab(p.labor); G.has(k) ? G.get(k).push(p) : G.set(k, [p]); for (const [x] of guiasDe(p)) { g.has(x) || g.set(x, new Set()); g.get(x).add(p); } }

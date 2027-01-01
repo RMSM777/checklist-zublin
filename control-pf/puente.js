@@ -75,6 +75,8 @@ function junta(ruta, mio) {
   if (igual(antes, suyo) || igual(mio, suyo)) return mio;
   if (/^config\/(vistos|planillaVistos)$/.test(ruta)) { const A = new Set(antes?.k), M = new Set(mio.k), S = new Set(suyo?.k); return { ...mio, k: [...new Set([...S, ...M])].filter(k => S.has(k) && M.has(k) || !A.has(k)) }; }
   if (/^config\/(ultimo|columnas|pasar|tronaduras)/.test(ruta)) return mio;
+  if (ruta === 'config/mono') return { F: { ...suyo?.F, ...mio.F }, L: { ...suyo?.L, ...mio.L } }; // dos personas cargaron monografías distintas: quedan las de ambas
+  if (ruta === 'config/cambios') { const r = { ...suyo?.D }; for (const k of Object.keys(mio.D)) if (!igual(mio.D[k], antes?.D?.[k])) { if (suyo?.D?.[k] && !igual(suyo.D[k], antes?.D?.[k]) && !igual(suyo.D[k], mio.D[k])) return undefined; r[k] = mio.D[k]; } return { D: r }; } // cada quien cargó una SCT o SDI distinta: quedan las dos
   if (ruta === 'config/tabla' && antes?.filas && suyo?.filas) { // cada quien cargó un plano distinto: quedan los dos
     const t = r => JSON.stringify(ord(r)), A = new Set(antes.filas.map(t)), M = new Set(mio.filas.map(t)), S = new Set(suyo.filas.map(t)), plano = r => String(r.plano).replace(/_(\d+|anterior)$/i, '');
     const toca = (X, L) => new Set([...L.filter(r => !A.has(t(r))), ...antes.filas.filter(r => !X.has(t(r)))].map(plano)), a = toca(M, mio.filas), b = toca(S, suyo.filas);
@@ -144,7 +146,7 @@ async function mira() {
   if (!yo || !desde || vieja || mirando || document.hidden) return; mirando = true;
   try { await enFila(async () => {
     const j = await pide(`pf_documentos?select=ruta,actualizado_en,por&user_id=eq.${yo.grupo}&actualizado_en=gt.${q(desde)}&order=actualizado_en.asc&limit=1000`);
-    const o = j.find(x => !/^config\/(pasar|columnas|ultimo|planillaVistos)/.test(x.ruta) && base.get(x.ruta)?.v !== x.actualizado_en && !(x.ruta === 'config/vistos' && x.por === ses.uid));
+    const o = j.find(x => !/^config\/(pasar|columnas|ultimo|planillaVistos|mono)/.test(x.ruta) && base.get(x.ruta)?.v !== x.actualizado_en && !(x.ruta === 'config/vistos' && x.por === ses.uid));
     if (j.length) desde = j[j.length - 1].actualizado_en; if (o) hayNuevo(o.por);
   }); } catch {} mirando = false;
 }
