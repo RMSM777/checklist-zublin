@@ -40,6 +40,8 @@ function fmt(x, dec = 2) {
 const plano0 = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const norm = s => plano0(s).toUpperCase().replace(/\s+/g, ' ').trim();
 const nSec = s => norm(s).replace(/^SECCION\s*/, '').replace(/[’´`‘′]/g, "'").replace(/\s/g, '');
+// Dalux solo ofrece la letra: un término de labor en la B' se anota como B
+const mismaSec = (tab, dec) => { const t = nSec(tab), d = nSec(dec); return t === d || !d.includes("'") && t.replace(/'/g, '') === d; };
 const nLab = s => norm(s).replace(/\s*-\s*/g, '-');
 const nPF = s => String(s ?? '').replace(/^\s*PF\s*-?\s*/i, '').trim();
 const noAplica = v => vacio(v) || /^NO( APLICA)?$/.test(norm(v)) || norm(v) === '-';
@@ -149,7 +151,7 @@ function sentido(p) {
 }
 function filaDe(pf, tabla) {
   const c = candidatas(pf, tabla), s = nSec(pf.sec);
-  return c.find(r => r.sec && nSec(r.sec) === s) || (c.length === 1 && c[0].sec ? c[0] : null);
+  return c.find(r => r.sec && nSec(r.sec) === s) || s && c.find(r => r.sec && mismaSec(r.sec, s)) || (c.length === 1 && c[0].sec ? c[0] : null);
 }
 // Sección que calza cuando el Excel no la trae: se descarta por labor, PK, plano y pernos por fila. Solo se muestra como cálculo, nunca se guarda en el PF
 function deducida(pf, tabla, de = candidatas(pf, tabla)) {
@@ -186,7 +188,7 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
 
   // Tipeo: todo campo numérico debe leerse como número
   for (const [g, fs] of GRUPOS) for (const [k, l, t, , src] of fs) if (t === 'n')
-    for (const kk of src ? [k, 'x_' + k] : [k]) if (Number.isNaN(mm(pf[kk])) && !(kk === 'p_l1' && noAplica(pf[kk]))) { mal[kk] = 1; obs(0, 'Número mal escrito', `${g}, ${l}: "${pf[kk]}" no es un número válido.`); }
+    for (const kk of src ? [k, 'x_' + k] : [k]) if (Number.isNaN(mm(pf[kk])) && !(/^p_(l1|fl)$/.test(kk) && noAplica(pf[kk]))) { mal[kk] = 1; obs(0, 'Número mal escrito', `${g}, ${l}: "${pf[kk]}" no es un número válido.`); }
 
   // Datos generales
   const f = fecha(pf.fecha), hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
@@ -195,6 +197,9 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
   else if (!f) { mal.fecha = 1; obs(0, 'Fecha', `"${pf.fecha}" no es una fecha válida (dd-mm-aaaa).`); }
   else if (f > hoy0) { mal.fecha = 1; obs(0, 'Fecha', `${pf.fecha} es una fecha futura.`); }
   else ok(0, 'Fecha', pf.fecha);
+  // casi todos los PF se crean el mismo día o al siguiente: una fecha lejana suele ser un día o un mes mal elegido
+  const cr = fecha(pf.creada), dd = f && cr ? Math.round((new Date(cr.getFullYear(), cr.getMonth(), cr.getDate()) - f) / 864e5) : 0;
+  if (dd > 7 || dd < -2) ver(0, 'Fecha', `Dice ${pf.fecha} y el PF se creó el ${pf.creada}: ${Math.abs(dd)} días ${dd > 0 ? 'antes' : 'después'}. Confirma que sea la fecha correcta.`);
   const fx = fecha(pf.x_fecha);
   if (!vacio(pf.x_fecha) && !fx) { mal.x_fecha = 1; obs(0, 'Fecha de ejecución', `"${pf.x_fecha}" no es una fecha válida (dd-mm-aaaa).`); }
   else if (fx && f && fx > f) ver(0, 'Fecha de ejecución', `${pf.x_fecha} es posterior a la fecha del PF (${pf.fecha}).`);
@@ -273,8 +278,8 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
   const secs = [...new Set(cand.filter(r => r.sec).map(r => r.sec))];
   if (!S) falta('sec', 2, 'Sección', 'Falta la sección.' + (secs.length ? ` La tabla indica ${secs.join(' o ')}.` : ''));
   else if (!secs.length) rut(2, 'Sección', `La tabla no tiene sección registrada para ${pf.labor || 'esta labor'}. Confirma ${pf.sec} en el plano.`);
-  else if (!secs.some(s => nSec(s) === S)) {
-    const d = `Declara ${pf.sec} y para ${term ? 'término de labor' : 'avance'} corresponde ${secs.join(' o ')}.`, w = !fx && otras.find(r => nSec(r.sec) === S);
+  else if (!secs.some(s => mismaSec(s, S))) {
+    const d = `Declara ${pf.sec} y para ${term ? 'término de labor' : 'avance'} corresponde ${secs.join(' o ')}.`, w = !fx && otras.find(r => mismaSec(r.sec, S));
     if (w) ver(2, 'Sección', `${pf.sec} es de otra versión (${corto(w.plano)}). ${pregunta(cand[0])}`);
     else if (cand.some(r => r.sec && duro(r))) { mal.sec = 1; obs(2, 'Sección', d); } else ver(2, 'Sección', d + ' Esa fila de la tabla está por verificar.');
   } else if (secs.length > 1) rut(2, 'Sección', `${pf.sec} es posible, pero esta labor tiene ${secs.join(' y ')}. ${fila?.nota || 'Confirma en el plano según el PK.'}`);
@@ -287,7 +292,7 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
     if (V.includes(x)) return V.length === 1 ? ok(e, t, d) : rut(e, t, `${donde || 'PF'} ${q(x)}. Según la versión, la sección ${fila.sec} pide ${V.map(q).join(' o ')}: falta la fecha del cambio en Planos.`);
     const w = !fx && !xc && ant.find(r => mm(r[c]) === x);
     if (w) return ver(e, t, `${donde || 'PF'} ${q(x)}, que es lo que pedía ${/_ANTERIOR$/i.test(w.plano) ? 'una versión anterior' : 'la ' + corto(w.plano)}. ${pregunta(fila)}`);
-    if (duro(fila) || xc) { marca(); obs(e, t, d); } else ver(e, t, d + ' Dato por verificar en el plano.');
+    if (duro(fila) || xc) { marca(); obs(e, t, d); if (x == null) R.at(-1).vac = 1; } else ver(e, t, d + ' Dato por verificar en el plano.');
   };
   for (const x of cambiosDe(pf)) na(2, nomC(x), `${x.rige ? x.rige + ': ' : ''}${x.tema || ''}${x.manda ? '' : ' No cambia pernos, malla ni shotcrete.'}`);
 
@@ -299,7 +304,7 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
       if (N.some(x => x.length !== 6) || !N.length) { mal[p + '_guia'] = 1; ver(e, 'N° de guía', `"${G}": las guías tienen 6 dígitos. Revisa si falta o sobra alguno.`); }
       if (/[\/\-,;]$/.test(G)) { mal[p + '_guia'] = 1; obs(e, 'N° de guía', `Dice "${G}" y termina en signo. Falta la otra guía o sobra el signo.`); } }
     if (vacio(ap) && sin(p + '_ap') && p === 's' && !sin('s_guia') && pf.m_ap === 'SI') return falta('s_guia', e, n, 'Lleva malla y no tiene guía de shotcrete sobre malla.');
-    if (vacio(ap)) return sin(p + '_ap') ? falta(p + '_ap', e, n) : ver(e, n, 'Indica si aplica o no.');
+    if (vacio(ap)) return sin(p + '_ap') ? falta(p + '_ap', e, n) : verVac(e, n, 'Indica si aplica o no.');
     if (ap === 'NO') return p === 's' && pf.m_ap === 'SI' ? ver(e, n, 'Lleva malla pero no shotcrete sobre malla. Confirma que falte por hacer.') : na(e, n, 'No aplica.');
     const g = pf[p + '_guia'], xg = pf['x_' + p + '_guia'];
     if (vacio(g)) falta(p + '_guia', e, 'N° de guía', 'Falta el número de guía.');
@@ -335,17 +340,22 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
   // Etapa 4. Pernos
   const P = pf.paradas || [], fib = pf.p_fib === 'SI', secI = S === 'I' && (!fila || fila.fibra);
   const l1 = noAplica(pf.p_l1) ? null : mL(pf.p_l1), LG = fila ? null : largosPF(pf, tabla), l2x = noAplica(pf.p_l2) ? null : mL(pf.p_l2), giro = fila && mm(fila.l2) != null && l1 === mm(fila.l2) && l2x === mm(fila.l1); // con dos largos, el orden de los casilleros da lo mismo
+  const mI = (() => { if (!secI) return null; const L = [[l1, mm(pf.p_t1) || 0], [l2x, mm(pf.p_t2) || 0]], de = y => L.reduce((s, [l, n]) => s + (l === y ? n : 0), 0), F = mm(pf.p_ft) || 0, k = (pf.paradas || []).length; return { a: de(3500), b: de(2500), F, k, otro: L.find(([l, n]) => n > 0 && l != null && l !== 3500 && l !== 2500), bien: k > 0 && de(3500) === 6000 * k && de(2500) + F === 6000 * k }; })();
   const t1 = mm(pf.p_t1), t2 = vacio(pf.p_l2) ? mm(pf.p_t2) ?? 0 : noAplica(pf.p_l2) ? 0 : mm(pf.p_t2), tot = mm(pf.p_tot), ft = fib ? mm(pf.p_ft) : 0;
-  if (pf.p_def === 'NO') ver(4, 'Tipo de perno', 'No es el helicoidal A440-280H de 22 mm cada 1,2 m que viene por defecto.');
+  if (pf.p_def === 'NO' && (t1 > 0 || t2 > 0)) ver(4, 'Tipo de perno', 'No es el helicoidal A440-280H de 22 mm cada 1,2 m que viene por defecto.');
   if (pf.p_items === 'NO') ver(4, 'Ítems 2.0 a 2.9', 'Hay alguno que no está en SI.');
   if (l1 == null && !vacio(pf.p_l1)) { if (mm(pf.p_t1) > 0) { mal.p_l1 = 1; obs(4, 'Largo perno 1', `Dice "${pf.p_l1}" y tiene ${fmt(mm(pf.p_t1), 0)} pernos anotados.`); } }
   else if (l1 == null) falta('p_l1', 4, 'Largo perno 1', 'Está vacío.');
+  else if (mI && !mI.otro) ok(4, 'Largo de pernos', 'De 3,5 y 2,5 m, como lleva la sección I.');
   else if (giro) ok(4, 'Largo de pernos', `${fmt(l1, 0)} y ${fmt(l2x, 0)} m, como pide la sección ${fila.sec}.`);
   else if (alt.some(r => mm(r.l1) != null)) conPlano(4, 'p_l1', 'Largo perno 1', l1, 'l1', ' m');
   else if (!LG || LG.s === 'np') rut(4, 'Largo perno 1', `Confirma ${fmt(l1, 0)} m en el plano: la tabla de planos no trae ese dato para esta labor.`);
   if (secI) {
-    if (!noAplica(pf.p_l2)) { mal.p_l2 = 1; obs(4, 'Largo perno 2', 'En sección I va "no aplica": los de fibra tienen su propio ítem.'); }
-    if (!fib) { if (sin('p_fib')) falta('p_fib', 4, 'Pernos de fibra'); else mal.p_fib = 1, obs(4, 'Pernos de fibra', 'En sección I el ítem de pernos de fibra va en SI, 2,5 m.'); }
+    /* El plano pide 6 pernos de 3,5 m y 6 de fibra de 2,5 m por fila. En diciembre se firmaron varios con parte de los de 2,5 m helicoidales,
+       y antes muchos sin fibra (Excel del 31-12-2026): la suma por largo tiene que dar, y lo demás lo decide una persona */
+    if (!mI.F && (!sin('p_ft') || !sin('p_fib'))) (mI.a || mI.b ? ver : verVac)(4, 'Pernos de fibra', 'La sección I lleva pernos de fibra de 2,5 m y este PF no trae ninguno.');
+    else if (mI.F && mI.k && !mI.bien) ver(4, 'Pernos de sección I', `En ${mI.k} ${mI.k === 1 ? 'fila van' : 'filas van'} ${6 * mI.k} de 3,5 m y ${6 * mI.k} de 2,5 m. Tiene ${fmt(mI.a, 0)} de 3,5 m, y de 2,5 m ${fmt(mI.b, 0)} helicoidales y ${fmt(mI.F, 0)} de fibra.`);
+    if (!fib) { if (sin('p_fib') && sin('p_ft')) falta('p_fib', 4, 'Pernos de fibra'); }
     else mm(pf.p_fl) === 2500 ? ok(4, 'Largo fibra', '2,5 m.') : vacio(pf.p_fl) && sin('p_fl') ? falta('p_fl', 4, 'Largo fibra') : (mal.p_fl = 1, obs(4, 'Largo fibra', `Debe ser 2,5 m${vacio(pf.p_fl) ? ' y está vacío' : ', no ' + pf.p_fl}.`));
   } else {
     if (fib && fila && !fila.fibra && mm(fila.l1) != null) ver(4, 'Pernos de fibra', `Tiene ${ft ? fmt(ft, 0) + ' pernos' : 'pernos'} de fibra y la sección ${fila.sec} del ${corto(fila.plano)} no los pide.`);
@@ -358,7 +368,7 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
   if (/APLICA/.test(norm(pf.p_l2)) && mm(pf.p_t2) > 0) { mal.p_l2 = 1; obs(4, 'Largo perno 2', `Dice "${pf.p_l2}" y tiene ${fmt(mm(pf.p_t2), 0)} pernos anotados.`); }
   if (l1 != null && l1 === l2x && mm(pf.p_t2) > 0) ver(4, 'Largo 1 y Largo 2', `Los dos dicen ${fmt(l1, 0)} m. Si son del mismo largo, van juntos en Largo 1.`);
   if (t1 != null && t2 != null && tot != null && t1 === t1 && t2 === t2 && tot === tot)
-    t1 + t2 === tot ? ok(4, 'TOTAL', `${fmt(tot, 0)} helicoidales.`) : (mal.p_tot = 1, obs(4, 'TOTAL', `Los helicoidales suman ${fmt(t1 + t2, 0)} y el TOTAL dice ${fmt(tot, 0)}.`));
+    t1 + t2 === tot ? ok(4, 'TOTAL', `${fmt(tot, 0)} helicoidales.`) : ft > 0 && t1 + t2 + ft === tot ? ok(4, 'TOTAL', `${fmt(tot, 0)}, con los ${fmt(ft, 0)} de fibra.`) : /* desde el 27-12-2026 Dalux suma también la fibra */ (mal.p_tot = 1, obs(4, 'TOTAL', `Los helicoidales suman ${fmt(t1 + t2, 0)} y el TOTAL dice ${fmt(tot, 0)}.`));
   else if (tot == null) falta('p_tot', 4, 'TOTAL', 'Está vacío.');
   else if (sin('p_t1') || sin('p_t2')) falta(sin('p_t1') ? 'p_t1' : 'p_t2', 4, 'Total por largo');
   else if (t1 == null || t2 == null) ver(4, 'TOTAL', 'Falta el total de perno 1 o de perno 2 para sumar.');
@@ -367,7 +377,7 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
   const cnt = P.length; // con las filas a la vista se sabe cuántas son; sin ellas se estima por el largo del tramo
   if ((cnt ? sin('p_b') && P.every(p => vacio(p.b)) : sin('paradas')) && !sin('p_t1')) {
     const h1 = t1 || 0, h2 = mm(pf.p_t2) || 0, fb = mm(pf.p_ft) || 0, Q = (h1 + h2 + fb) / 1000, d = [h1 && fmt(h1, 0) + ' de largo 1', h2 && fmt(h2, 0) + ' de largo 2', fb && fmt(fb, 0) + ' de fibra'].filter(Boolean).join(' y ');
-    const ns = L => [...new Set(L.filter(r => !S || !r.sec || nSec(r.sec) === S).map(r => +r.n).filter(Boolean))], N = ns(cand), la = a != null && b != null ? b - a : null, c0 = la == null ? 0 : Math.floor(la / PASO);
+    const ns = L => [...new Set(L.filter(r => !S || !r.sec || mismaSec(r.sec, S)).map(r => +r.n).filter(Boolean))], N = ns(cand), la = a != null && b != null ? b - a : null, c0 = la == null ? 0 : Math.floor(la / PASO);
     const cabe = n => term ? Q === n : cnt ? Q === n * cnt : Q % n === 0 && (la == null || Q / n === c0 || Q / n === c0 + 1), si = N.find(cabe), mu = N.find(n => Q % n === 0);
     if (!Q) falta('p_t1', 4, 'Total de pernos', 'No tiene pernos anotados.');
     else if (!N.length) rut(4, 'Pernos por parada', `Son ${Q} pernos. La tabla de planos no trae cuántos van por parada en esta labor.`);
@@ -394,9 +404,9 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
       else if (N.length && Math.max(...L) > L.length) { mp[i].b = 1; obs(4, 'Parada ' + q, `Marca el perno ${Math.max(...L)} y la sección tiene ${L.length}.`); }
     });
     if (leido && tot != null && tot === tot && ft != null && ft === ft) {
-      const dec = (tot + ft) / 1000;
+      const dec = (t1 != null && t2 != null && t1 + t2 + ft === tot ? tot : tot + ft) / 1000;
       suma === dec ? ok(4, 'Total contra detalle', `${suma} pernos en ${P.length} paradas.`) : (mal.p_tot = 1, obs(4, 'Total contra detalle', `Declara ${dec} pernos${fib ? ` (${fmt(tot, 0)} helicoidales y ${fmt(ft, 0)} de fibra)` : ''} y el detalle suma ${suma}.`));
-      if (secI && fib && suma === dec && tot !== ft) { mal.p_ft = 1; obs(4, 'Fibra y helicoidales', `En sección I son 6 y 6 por parada: deben ser ${suma / 2} y ${suma / 2}, no ${fmt(tot, 0)} y ${fmt(ft, 0)}.`); }
+      if (secI && fib && suma === dec && !mI.bien) { mal.p_ft = 1; obs(4, 'Fibra y helicoidales', `En sección I son 6 y 6 por parada: deben ser ${suma / 2} y ${suma / 2}, no ${fmt(tot, 0)} y ${fmt(ft, 0)}.`); }
     } else if (fib && ft == null) falta('p_ft', 4, 'Cantidad fibra', 'Está vacía.');
     if (secI && sin('p_o') && P.every(p => vacio(p.o))) falta('p_o', 4, 'Observación obligatoria');
     else if (secI) {
@@ -600,7 +610,7 @@ function pideLargos(pf, tabla) {
   const con = C => C.filter(r => mm(r.l1) != null), solo = { ...pf, plano: '' }; let C = con(candidatas(pf, tabla)), de = 'v';
   if (!C.length) C = con(candidatas(solo, tabla));
   if (!C.length) { C = con(posibles(solo, vigentes(tabla, null))).filter(r => r.conf !== 'r'); de = 'hoy'; }
-  if (!vacio(pf.sec) && C.some(r => nSec(r.sec) === nSec(pf.sec))) C = C.filter(r => nSec(r.sec) === nSec(pf.sec));
+  if (!vacio(pf.sec) && C.some(r => mismaSec(r.sec, pf.sec))) C = C.filter(r => mismaSec(r.sec, pf.sec));
   else { const Q = ['p_t1', 'p_t2', 'p_ft'].reduce((s, k) => s + (mm(pf[k]) || 0), 0) / 1000, k = pf.tipo === 'Término de labor' ? 1 : pf.paradas?.length || 0, n = Q && k ? C.filter(r => +r.n && Q === r.n * k) : []; if (n.length) return { C: C.filter(r => !+r.n || n.includes(r)), T: C, de: de === 'v' && n.every(r => r.conf === 'r') ? 'r' : de }; }
   return C.length ? { C, T: C, de: de === 'v' && C.every(r => r.conf === 'r') ? 'r' : de } : null;
 }
