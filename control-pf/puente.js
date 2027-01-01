@@ -90,7 +90,7 @@ function junta(ruta, mio) {
   }
   return r;
 }
-const manda = (docs, juntos) => pide('rpc/pf_guarda2', { method: 'POST', body: JSON.stringify({ app: 72, docs: [...docs].map(([ruta, datos]) => ({ ruta, datos, v: base.get(ruta)?.v ?? null })), juntos }) });
+const manda = (docs, juntos) => pide('rpc/pf_guarda2', { method: 'POST', body: JSON.stringify({ app: 73, docs: [...docs].map(([ruta, datos]) => ({ ruta, datos, v: base.get(ruta)?.v ?? null })), juntos }) });
 async function envia(m) { // devuelve los errores por ruta
   const mal = new Map(); let faltan = new Map(m);
   for (let i = 0; faltan.size; i++) {

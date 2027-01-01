@@ -392,21 +392,26 @@ function revisar(pf, prev, next, tabla, hoy = new Date(), cad = null) {
   if (!P.length && noAplica(pf.p_l1) && noAplica(pf.p_l2) && !(t1 > 0) && !(t2 > 0) && !fib && !cuadra(pf, prev, next, cad)?.E.length) na(4, 'Detalle de pernos', 'No lleva pernos: en este avance no cae ninguna fila.');
   else if (!P.length) falta('paradas', 4, 'Detalle de pernos', 'Está vacío.' + (cuadra(pf, prev, next, cad)?.E.length ? ` Corresponde ${cuadra(pf, prev, next, cad).E.map(fFila).join('; ')}.` : '') + (tot ? ` Declara un total de ${fmt(tot, 0)}.` : ''));
   else {
-    let suma = 0, leido = true;
+    let suma = 0, leido = true; const NP = [...new Set((alt.length ? alt : cand.filter(r => !S || !r.sec || mismaSec(r.sec, S))).map(r => +r.n).filter(Boolean))], n0 = NP.length === 1 ? NP[0] : 0, fm = [];
     P.forEach((p, i) => {
       const L = pernos(p.b), q = p.n || i + 1;
       if (vacio(p.b) && sin('p_b')) { leido = false; if (!i) falta('p_b', 4, 'N° de pernos por parada'); return; }
       if (!L || !L.length) { leido = false; mp[i].b = 1; obs(4, 'Parada ' + q, L ? 'No tiene N° de pernos marcados.' : `"${p.b}" no se entiende como lista de pernos.`); if (L) R.at(-1).vac = 1; return; }
       suma += L.length;
       if (new Set(L).size !== L.length) { mp[i].b = 1; obs(4, 'Parada ' + q, 'Tiene un N° de perno repetido.'); }
-      const N = alt.map(r => +r.n).filter(Boolean);
-      if (N.length && !N.includes(L.length)) conPlano(4, '', 'Parada ' + q, L.length * 1000, 'n', '', 'Tiene pernos:', () => mp[i].b = 1);
-      else if (N.length && Math.max(...L) > L.length) { mp[i].b = 1; obs(4, 'Parada ' + q, `Marca el perno ${Math.max(...L)} y la sección tiene ${L.length}.`); }
+      if (NP.length && !NP.includes(L.length)) { mp[i].b = 1; const no = n0 ? Array.from({ length: n0 }, (_, j) => j + 1).filter(x => !L.includes(x)) : [], de = L.filter(x => n0 && x > n0);
+        fm.push(`la fila ${q} marca ${L.length}${de.length ? ` y llega al ${Math.max(...de)}` : no.length && no.length < 4 ? ` y falta el ${no.join(', el ')}` : ''}`); }
+      else if (NP.length && Math.max(...L) > Math.max(...NP)) { mp[i].b = 1; ver(4, 'Parada ' + q, `Marca el perno ${Math.max(...L)} y la sección tiene ${Math.max(...NP)}.`); }
     });
-    if (leido && tot != null && tot === tot && ft != null && ft === ft) {
-      const dec = (t1 != null && t2 != null && t1 + t2 + ft === tot ? tot : tot + ft) / 1000;
-      suma === dec ? ok(4, 'Total contra detalle', `${suma} pernos en ${P.length} paradas.`) : (mal.p_tot = 1, obs(4, 'Total contra detalle', `Declara ${dec} pernos${fib ? ` (${fmt(tot, 0)} helicoidales y ${fmt(ft, 0)} de fibra)` : ''} y el detalle suma ${suma}.`));
-      if (secI && fib && suma === dec && !mI.bien) { mal.p_ft = 1; obs(4, 'Fibra y helicoidales', `En sección I son 6 y 6 por parada: deben ser ${suma / 2} y ${suma / 2}, no ${fmt(tot, 0)} y ${fmt(ft, 0)}.`); }
+    // el detalle de Dalux se suma aunque no se pueda separar por fila
+    if (!leido && sin('p_b') && mm(pf.p_det) > 0) { suma = mm(pf.p_det) / 1000; leido = true; }
+    const pideN = n0 && !term ? ` El plano pide ${n0 * P.length}: ${n0} por fila.` : n0 ? ` El plano pide ${n0}.` : '', enN = n0 * (term ? 1 : P.length), frase = fm.length ? ' ' + (fm.join('; ') + '.').replace(/^l/, 'L') : '';
+    const tt = tot ?? (sin('p_tot') && t1 != null && t2 != null ? t1 + t2 : null);
+    if (leido && tt != null && tt === tt && ft != null && ft === ft) {
+      const dec = (t1 != null && t2 != null && t1 + t2 + ft === tt ? tt : tt + ft) / 1000;
+      if (suma !== dec) { mal.p_tot = 1; obs(4, 'Total contra detalle', `El detalle marca ${suma} pernos y los totales suman ${dec}.${pideN}${enN && suma === enN ? ' El detalle está bien: corrige el total.' : enN && dec === enN ? ' El total está bien: revisa el detalle.' : ''}${frase}`); }
+      else if (fm.length) ver(4, 'Pernos por parada', `${frase.trim()}${pideN} Puede ser un inicio o una llegada en diagonal: confírmalo.`);
+      else ok(4, 'Total contra detalle', `${suma} pernos en ${P.length} ${P.length === 1 ? 'parada' : 'paradas'}.`);
     } else if (fib && ft == null) falta('p_ft', 4, 'Cantidad fibra', 'Está vacía.');
     if (secI && sin('p_o') && P.every(p => vacio(p.o))) falta('p_o', 4, 'Observación obligatoria');
     else if (secI) {
